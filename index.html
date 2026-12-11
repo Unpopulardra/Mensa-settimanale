@@ -7,11 +7,27 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   
+  <!-- Configurazione PWA -->
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mensa">
+  
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
+
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -115,10 +131,18 @@
       <!-- Form Opzioni Giornaliere con Toggle Presenza -->
       <div id="selection-forms-container" class="space-y-4"></div>
 
-      <!-- Pulsanti Salva nello Storico -->
-      <div class="pt-2 grid grid-cols-1 gap-2">
+      <!-- Selettore Settimana e Pulsante Salva nello Storico -->
+      <div class="pt-3 border-t border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <div>
+            <label for="week-reference-date" class="text-[11px] font-semibold text-slate-300 block">📆 Settimana di riferimento</label>
+            <span id="week-range-label" class="text-[10px] text-blue-400 font-medium">Caricamento...</span>
+          </div>
+          <input type="date" id="week-reference-date" onchange="onWeekDateChange(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+        </div>
+
         <button onclick="saveUserToHistory()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
-          💾 Salva la Settimana di <span id="btn-save-name" class="font-bold underline">Elia</span> nello Storico
+          💾 Salva / Aggiorna Settimana di <span id="btn-save-name" class="font-bold underline">Elia</span> nello Storico
         </button>
       </div>
     </section>
@@ -137,19 +161,24 @@
       </button>
     </section>
 
-    <!-- Nuova Sezione: Riepilogo Costi e Conteggio Mensile -->
+    <!-- Sezione: Riepilogo Costi a Blocchi di Settimane -->
     <section id="section-billing" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
       <div class="flex justify-between items-center border-b border-slate-800 pb-3">
         <div class="flex items-center gap-2">
           <span class="text-base">💰</span>
-          <h2 class="font-bold text-sm text-slate-200">Conteggio Mensile e Costi</h2>
+          <div>
+            <h2 class="font-bold text-sm text-slate-200">Conteggio Blocco Settimane</h2>
+            <p class="text-[10px] text-slate-400">Calcolato sulle settimane intere selezionate</p>
+          </div>
         </div>
-        <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">6,50 € / pasto</span>
+        <span class="text-[10px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full font-semibold">6,50 € / pasto</span>
       </div>
 
-      <div id="billing-container" class="grid grid-cols-1 gap-2.5">
-        <!-- Generato dinamicamente -->
-      </div>
+      <!-- Selettore rapido blocchi settimane -->
+      <div id="billing-weeks-selector" class="space-y-2"></div>
+
+      <!-- Totali per collega -->
+      <div id="billing-container" class="grid grid-cols-1 gap-2.5 pt-1"></div>
     </section>
 
     <!-- Sezione Storico Ordinazioni -->
@@ -157,9 +186,9 @@
       <div class="flex justify-between items-center border-b border-slate-800 pb-3">
         <div class="flex items-center gap-2">
           <span class="text-base">📜</span>
-          <h2 class="font-bold text-sm text-slate-200">Storico Ordinazioni (Ultimo Mese)</h2>
+          <h2 class="font-bold text-sm text-slate-200">Storico Ordinazioni</h2>
         </div>
-        <span class="text-[10px] text-slate-500">Max 4 settimane</span>
+        <span class="text-[10px] text-slate-500">Sovrascrive stessa settimana</span>
       </div>
 
       <div id="history-container" class="space-y-3">
@@ -187,6 +216,9 @@
     let activeTab = 'text';
     let activeUser = 'Elia';
     let db = null;
+    let selectedWeekMonday = '';
+    let selectedBillingWeeks = new Set();
+    let billingInitialized = false;
 
     let menuState = {
       'Lunedì': { p1: '', p2: '', s1: '', s2: '' },
@@ -210,7 +242,67 @@
       });
     });
 
+    // --- GESTIONE DATE E SETTIMANE INTERE ---
+    function getMondayISO(dateInput) {
+      const d = new Date(dateInput);
+      d.setHours(12, 0, 0, 0);
+      const day = d.getDay(); // 0 = Dom, 1 = Lun, ..., 6 = Sab
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(d.setDate(diff));
+      const yyyy = monday.getFullYear();
+      const mm = String(monday.getMonth() + 1).padStart(2, '0');
+      const dd = String(monday.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getDefaultTargetMonday() {
+      const now = new Date();
+      // Se è Giovedì (4), Venerdì (5), Sabato (6) o Domenica (0), propone di default il lunedì prossimo
+      const day = now.getDay();
+      if (day === 4 || day === 5 || day === 6 || day === 0) {
+        now.setDate(now.getDate() + 4);
+      }
+      return getMondayISO(now);
+    }
+
+    function formatWeekLabel(mondayISO) {
+      if (!mondayISO || !mondayISO.includes('-')) return mondayISO || 'Settimana';
+      const [y, m, d] = mondayISO.split('-').map(Number);
+      const mon = new Date(y, m - 1, d, 12, 0, 0);
+      const fri = new Date(y, m - 1, d + 4, 12, 0, 0);
+      const monStr = mon.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      const friStr = fri.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      return `Sett. ${monStr} – ${friStr}`;
+    }
+
+    function getEntryWeekKey(item) {
+      if (item.weekKey) return item.weekKey;
+      // Fallback per vecchi record salvati prima di questo aggiornamento
+      if (item.timestamp) return getMondayISO(new Date(item.timestamp));
+      return item.date || 'legacy';
+    }
+
+    function onWeekDateChange(val) {
+      if (!val) return;
+      selectedWeekMonday = getMondayISO(val);
+      const dateInput = document.getElementById('week-reference-date');
+      if (dateInput) dateInput.value = selectedWeekMonday;
+      updateWeekRangeLabel();
+    }
+
+    function updateWeekRangeLabel() {
+      const labelEl = document.getElementById('week-range-label');
+      if (labelEl) {
+        labelEl.innerText = formatWeekLabel(selectedWeekMonday);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      selectedWeekMonday = getDefaultTargetMonday();
+      const dateInput = document.getElementById('week-reference-date');
+      if (dateInput) dateInput.value = selectedWeekMonday;
+      updateWeekRangeLabel();
+
       renderEditor();
       renderSelections();
       updateSummaryUIOnly();
@@ -243,7 +335,16 @@
                 }
               });
             }
-            if (data.historyData) historyData = data.historyData;
+            if (data.historyData) {
+              historyData = Array.isArray(data.historyData) ? data.historyData : Object.values(data.historyData);
+            } else {
+              historyData = [];
+            }
+
+            if (!billingInitialized && historyData.length > 0) {
+              selectLastNWeeks(4, false);
+              billingInitialized = true;
+            }
             
             renderEditor();
             renderSelections();
@@ -524,7 +625,7 @@
         if (secondiKeys.length === 0) {
           out += "  - Nessuna scelta\n";
         } else {
-          secondiKeys.forEach(k => out += `  • ${secondiCounts[k]}x ${k}\n`);
+          secondiKeys.forEach(k => out += `  • ${secondiKeys[k]}x ${k}\n`);
         }
         out += "\n";
       });
@@ -539,10 +640,13 @@
       }
     }
 
+    // --- SALVATAGGIO STORICO CON SOVRASCRITTURA STESSA SETTIMANA ---
     function saveUserToHistory() {
       const uData = userSelections[activeUser];
+      const weekKey = selectedWeekMonday || getDefaultTargetMonday();
+      const weekLabel = formatWeekLabel(weekKey);
       const now = new Date();
-      const dateStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const savedOnStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
 
       let details = [];
       DAYS.forEach(day => {
@@ -563,20 +667,46 @@
         }
       });
 
-      const newEntry = {
-        id: Date.now(),
+      const entryData = {
+        id: `${activeUser}_${weekKey}`,
         user: activeUser,
-        date: dateStr,
+        weekKey: weekKey,
+        weekLabel: weekLabel,
+        date: `${weekLabel} (agg. ${savedOnStr})`,
         timestamp: Date.now(),
         details: details
       };
 
-      // Mantiene solo gli elementi salvati nell'ultimo mese (max 12 elementi per 3 utenti)
-      historyData.unshift(newEntry);
-      if (historyData.length > 15) historyData = historyData.slice(0, 15);
+      // Cerca se esiste già un salvataggio per lo stesso collega nella stessa settimana
+      const existingIndex = historyData.findIndex(item => item.user === activeUser && getEntryWeekKey(item) === weekKey);
+      let actionMsg = '';
+
+      if (existingIndex !== -1) {
+        historyData[existingIndex] = entryData;
+        actionMsg = `Settimana (${weekLabel}) di ${activeUser} aggiornata (sovrascritta) nello storico!`;
+      } else {
+        historyData.unshift(entryData);
+        actionMsg = `Settimana (${weekLabel}) di ${activeUser} salvata nello storico!`;
+      }
+
+      // Ordina per settimana più recente e mantiene fino a 30 record (~10 settimane per 3 utenti)
+      historyData.sort((a, b) => getEntryWeekKey(b).localeCompare(getEntryWeekKey(a)));
+      if (historyData.length > 30) historyData = historyData.slice(0, 30);
+
+      // Assicura che la settimana appena salvata sia inclusa nel calcolo costi
+      selectedBillingWeeks.add(weekKey);
 
       pushDataToFirebase();
-      alert(`Settimana di ${activeUser} salvata nello storico con successo!`);
+      alert(actionMsg);
+    }
+
+    function deleteHistoryEntry(index) {
+      const item = historyData[index];
+      if (!item) return;
+      if (confirm(`Vuoi eliminare dallo storico la scheda di ${item.user} (${item.weekLabel || item.date})?`)) {
+        historyData.splice(index, 1);
+        pushDataToFirebase();
+      }
     }
 
     function renderHistory() {
@@ -589,11 +719,11 @@
         return;
       }
 
-      historyData.forEach(item => {
+      historyData.forEach((item, idx) => {
         const card = document.createElement('div');
         card.className = 'p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2';
 
-        let rows = item.details.map(d => {
+        let rows = (item.details || []).map(d => {
           if (d.primo === 'ASSENTE') {
             return `
               <div class="flex justify-between items-start text-[11px] py-0.5 border-b border-slate-900/60 last:border-0">
@@ -612,8 +742,14 @@
 
         card.innerHTML = `
           <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 text-xs">
-            <span class="font-bold text-blue-400">${item.user}</span>
-            <span class="text-[10px] text-slate-500">${item.date}</span>
+            <div>
+              <span class="font-bold text-blue-400">${item.user}</span>
+              <span class="text-[11px] text-slate-300 ml-1.5 font-medium">• ${item.weekLabel || formatWeekLabel(getEntryWeekKey(item))}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-slate-500">${item.date}</span>
+              <button onclick="deleteHistoryEntry(${idx})" title="Elimina" class="text-slate-500 hover:text-rose-400 text-xs px-1">🗑️</button>
+            </div>
           </div>
           <div class="space-y-0.5">
             ${rows}
@@ -623,9 +759,73 @@
       });
     }
 
+    // --- CONTEGGIO COSTI PER BLOCCHI DI SETTIMANE INTERE ---
+    function getAvailableWeeks() {
+      const weekMap = new Map();
+      historyData.forEach(item => {
+        const wk = getEntryWeekKey(item);
+        if (!weekMap.has(wk)) {
+          weekMap.set(wk, item.weekLabel || formatWeekLabel(wk));
+        }
+      });
+      return Array.from(weekMap.entries())
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .map(([key, label]) => ({ key, label }));
+    }
+
+    function toggleBillingWeek(weekKey) {
+      if (selectedBillingWeeks.has(weekKey)) {
+        selectedBillingWeeks.delete(weekKey);
+      } else {
+        selectedBillingWeeks.add(weekKey);
+      }
+      renderBilling();
+    }
+
+    function selectLastNWeeks(n, shouldRender = true) {
+      const weeks = getAvailableWeeks();
+      selectedBillingWeeks = new Set(weeks.slice(0, n).map(w => w.key));
+      if (shouldRender) renderBilling();
+    }
+
     function renderBilling() {
+      const selectorContainer = document.getElementById('billing-weeks-selector');
       const container = document.getElementById('billing-container');
-      if (!container) return;
+      if (!container || !selectorContainer) return;
+
+      const availableWeeks = getAvailableWeeks();
+
+      // Pulisci eventuali chiavi non più presenti
+      const validKeys = new Set(availableWeeks.map(w => w.key));
+      selectedBillingWeeks.forEach(k => {
+        if (!validKeys.has(k)) selectedBillingWeeks.delete(k);
+      });
+
+      if (availableWeeks.length === 0) {
+        selectorContainer.innerHTML = '<p class="text-[11px] text-slate-500 italic">Salva almeno una settimana nello storico per calcolare i costi.</p>';
+      } else {
+        selectorContainer.innerHTML = `
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-[11px] font-semibold text-slate-400">Settimane incluse (${selectedBillingWeeks.size}):</span>
+            <div class="flex gap-1.5">
+              <button onclick="selectLastNWeeks(4)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-blue-400 px-2 py-0.5 rounded-md border border-slate-700">Ultime 4 sett.</button>
+              <button onclick="selectLastNWeeks(5)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700">Ultime 5 sett.</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${availableWeeks.map(w => {
+              const isChecked = selectedBillingWeeks.has(w.key);
+              return `
+                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] cursor-pointer transition ${isChecked ? 'bg-blue-950/50 border-blue-500/60 text-blue-200 font-semibold' : 'bg-slate-950 border-slate-800 text-slate-400'}">
+                  <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleBillingWeek('${w.key}')" class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0">
+                  <span>${w.label}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
       container.innerHTML = '';
 
       let userTotals = {
@@ -634,10 +834,11 @@
         Adrian: 0
       };
 
-      // Calcola i giorni totali di ordinazione dallo storico
+      // Calcola i giorni totali solo per le settimane selezionate nel blocco
       historyData.forEach(item => {
-        if (userTotals.hasOwnProperty(item.user)) {
-          item.details.forEach(d => {
+        const wk = getEntryWeekKey(item);
+        if (selectedBillingWeeks.has(wk) && userTotals.hasOwnProperty(item.user)) {
+          (item.details || []).forEach(d => {
             if (d.primo !== 'ASSENTE') {
               userTotals[item.user] += 1;
             }
@@ -657,7 +858,7 @@
         card.innerHTML = `
           <div>
             <h4 class="font-bold text-xs text-slate-200">${u}</h4>
-            <span class="text-[10px] text-slate-400">${daysCount} pasti ordinati</span>
+            <span class="text-[10px] text-slate-400">${daysCount} pasti nel blocco selezionato</span>
           </div>
           <div class="text-right">
             <span class="text-sm font-bold text-emerald-400">${userCost.toFixed(2)} €</span>
@@ -666,11 +867,11 @@
         container.appendChild(card);
       });
 
-      // Totale Complessivo
+      // Totale Complessivo Blocco
       const totalCard = document.createElement('div');
       totalCard.className = 'p-3 bg-slate-800/60 rounded-xl border border-slate-700 flex justify-between items-center mt-1';
       totalCard.innerHTML = `
-        <span class="font-bold text-xs text-slate-300 uppercase tracking-wider">Totale Generale Mese:</span>
+        <span class="font-bold text-xs text-slate-300 uppercase tracking-wider">Totale Blocco (${selectedBillingWeeks.size} sett.):</span>
         <span class="text-base font-extrabold text-emerald-400">${grandTotalCost.toFixed(2)} €</span>
       `;
       container.appendChild(totalCard);
