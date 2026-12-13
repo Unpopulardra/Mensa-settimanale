@@ -2,32 +2,20 @@
 <html lang="it" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Mensa Settimanale</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="icon.png">
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  
-  <!-- Configurazione PWA -->
-  <meta name="theme-color" content="#0f172a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Mensa">
-  
-  <link rel="icon" type="image/png" href="icon.png">
-  <link rel="apple-touch-icon" href="icon.png">
-  <link rel="manifest" href="manifest.json">
 
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -44,19 +32,23 @@
       }
     }
   </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { padding-bottom: 5.5rem; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-16">
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-  <!-- Header -->
-  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
+  <!-- Header Fisso -->
+  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
     <div class="max-w-2xl mx-auto px-4 py-3 flex justify-between items-center">
       <div class="flex items-center space-x-3">
-        <div class="p-2 bg-blue-600/20 text-blue-400 rounded-xl border border-blue-500/30">
+        <div class="p-2 bg-blue-600/20 text-blue-400 rounded-xl border border-blue-500/30 text-base">
           🍴
         </div>
         <div>
           <h1 class="font-bold text-slate-100 text-base leading-tight">Mensa Settimanale</h1>
-          <p class="text-xs text-slate-400">Elia • Simone • Adrian</p>
+          <p class="text-[11px] text-slate-400">Elia • Simone • Adrian</p>
         </div>
       </div>
       <div id="sync-status" class="px-2.5 py-1 bg-amber-950/60 text-amber-400 text-[11px] font-semibold rounded-lg border border-amber-800/50 flex items-center gap-1.5">
@@ -65,138 +57,241 @@
     </div>
   </header>
 
-  <main class="max-w-2xl mx-auto px-4 py-6 space-y-6">
+  <main class="max-w-2xl mx-auto px-4 py-5">
 
-    <!-- Passaggio 1: Input Menu -->
-    <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex justify-between items-center">
-        <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">1</span>
-          <h2 class="font-bold text-sm text-slate-200">Carica Menu dello Chef</h2>
-        </div>
-        <button onclick="enableManualEdit()" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
-          ✏️ Compila Manuale
-        </button>
-      </div>
+    <!-- ===================================================================== -->
+    <!-- PAGINA 1: OGGI & SETTIMANA (RIEPILOGO PER PERSONA AL BOX MENSA)       -->
+    <!-- ===================================================================== -->
+    <div id="page-today" class="space-y-5">
 
-      <!-- Tab Selettore Input -->
-      <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
-        <button id="tab-text" onclick="switchTab('text')" class="flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm">Testo Incollato</button>
-        <button id="tab-file" onclick="switchTab('file')" class="flex-1 py-2 rounded-lg text-slate-400">PDF / Documenti</button>
-      </div>
-
-      <!-- Area Testo -->
-      <div id="container-text">
-        <textarea id="menu-text" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono" placeholder="Incolla qui il messaggio del menu inviato dallo chef..."></textarea>
-      </div>
-
-      <!-- Area File -->
-      <div id="container-file" class="hidden">
-        <label for="menu-file" class="border-2 border-dashed border-slate-800 hover:border-slate-700 bg-slate-950 rounded-xl p-6 text-center block cursor-pointer">
-          <input type="file" id="menu-file" accept=".pdf,text/*" class="hidden" onchange="handleFileUpload(event)">
-          <span class="text-2xl block mb-1">📄</span>
-          <span id="file-label-text" class="text-xs text-slate-400 block">Tocca per selezionare un file PDF o Testo</span>
-        </label>
-      </div>
-
-      <button id="btn-process" onclick="parseMenuTextLocal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
-        ⚡ Estrai e Sincronizza Menu
-      </button>
-    </section>
-
-    <!-- Editor Manuale / Anteprima Menu -->
-    <section id="section-menu-editor" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-        <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">📋 Menu della Settimana (Condiviso)</h3>
-        <span class="text-[10px] text-slate-500">2 Primi e 2 Secondi</span>
-      </div>
-
-      <div id="editor-days-container" class="space-y-4"></div>
-    </section>
-
-    <!-- Passaggio 2: Scelte Collega con Presenza Giornaliera -->
-    <section id="section-selection" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex items-center gap-2">
-        <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">2</span>
-        <h2 class="font-bold text-sm text-slate-200">Seleziona i Piatti per i Colleghi</h2>
-      </div>
-
-      <!-- Selettore Persona -->
-      <div class="grid grid-cols-3 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-        <button id="btn-user-Elia" onclick="setActiveUser('Elia')" class="py-2 rounded-lg bg-blue-600 text-white">Elia</button>
-        <button id="btn-user-Simone" onclick="setActiveUser('Simone')" class="py-2 rounded-lg text-slate-400">Simone</button>
-        <button id="btn-user-Adrian" onclick="setActiveUser('Adrian')" class="py-2 rounded-lg text-slate-400">Adrian</button>
-      </div>
-
-      <!-- Form Opzioni Giornaliere con Toggle Presenza -->
-      <div id="selection-forms-container" class="space-y-4"></div>
-
-      <!-- Selettore Settimana e Pulsante Salva nello Storico -->
-      <div class="pt-3 border-t border-slate-800 space-y-3">
-        <div class="flex items-center justify-between gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-          <div>
-            <label for="week-reference-date" class="text-[11px] font-semibold text-slate-300 block">📆 Settimana di riferimento</label>
-            <span id="week-range-label" class="text-[10px] text-blue-400 font-medium">Caricamento...</span>
+      <!-- Card Giorno Corrente in Evidenza -->
+      <section id="today-highlight-card" class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/40 rounded-2xl p-4 border-2 border-blue-500/60 shadow-lg shadow-blue-950/30 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-800/80 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-extrabold uppercase tracking-wider rounded-md" id="today-badge">OGGI</span>
+            <h2 class="font-bold text-base text-white" id="today-title">Caricamento...</h2>
           </div>
-          <input type="date" id="week-reference-date" onchange="onWeekDateChange(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+          <span class="text-[11px] text-blue-300 font-medium" id="today-date-label"></span>
         </div>
 
-        <button onclick="saveUserToHistory()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
-          💾 Salva / Aggiorna Settimana di <span id="btn-save-name" class="font-bold underline">Elia</span> nello Storico
-        </button>
-      </div>
-    </section>
+        <div id="today-per-person-list" class="space-y-2.5">
+          <!-- Popolato dinamicamente per Elia, Simone, Adrian -->
+        </div>
+      </section>
 
-    <!-- Passaggio 3: Riepilogo e WhatsApp Chef -->
-    <section id="section-summary" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex items-center gap-2">
-        <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">3</span>
-        <h2 class="font-bold text-sm text-slate-200">Totali da Inviare allo Chef</h2>
-      </div>
+      <!-- Resto della Settimana -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">📅 Riepilogo Intera Settimana</h3>
+          <span class="text-[11px] text-slate-500">Diviso per persona</span>
+        </div>
 
-      <div id="summary-text-box" class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono whitespace-pre-wrap text-slate-300 leading-relaxed"></div>
+        <div id="week-overview-list" class="space-y-3">
+          <!-- Popolato dinamicamente con gli altri giorni -->
+        </div>
+      </section>
 
-      <button onclick="shareWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2">
-        💬 Invia Totali allo Chef su WhatsApp
-      </button>
-    </section>
+    </div>
 
-    <!-- Sezione: Riepilogo Costi a Blocchi di Settimane -->
-    <section id="section-billing" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-base">💰</span>
+    <!-- ===================================================================== -->
+    <!-- PAGINA 2: STORICO PRENOTAZIONI & CONTEGGIO ECONOMICO (6,50 €)         -->
+    <!-- ===================================================================== -->
+    <div id="page-history" class="space-y-6 hidden">
+
+      <!-- Conteggio Economico a Blocchi di Settimane -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
           <div>
-            <h2 class="font-bold text-sm text-slate-200">Conteggio Blocco Settimane</h2>
-            <p class="text-[10px] text-slate-400">Calcolato sulle settimane intere selezionate</p>
+            <h2 class="font-bold text-sm text-slate-100 flex items-center gap-1.5">💰 Conteggio Blocco Settimane</h2>
+            <p class="text-[11px] text-slate-400">Tariffa: <span class="text-emerald-400 font-semibold">6,50 €</span> a pasto</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="selectLastNWeeks(4)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-700 transition">
+              Ultime 4
+            </button>
+            <button onclick="selectLastNWeeks(5)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-700 transition">
+              Ultime 5
+            </button>
           </div>
         </div>
-        <span class="text-[10px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full font-semibold">6,50 € / pasto</span>
-      </div>
 
-      <!-- Selettore rapido blocchi settimane -->
-      <div id="billing-weeks-selector" class="space-y-2"></div>
-
-      <!-- Totali per collega -->
-      <div id="billing-container" class="grid grid-cols-1 gap-2.5 pt-1"></div>
-    </section>
-
-    <!-- Sezione Storico Ordinazioni -->
-    <section id="section-history" class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-base">📜</span>
-          <h2 class="font-bold text-sm text-slate-200">Storico Ordinazioni</h2>
+        <!-- Selezione Settimane da includere nel conteggio -->
+        <div class="space-y-2">
+          <span class="text-[11px] font-semibold text-slate-400 block">Seleziona le settimane del ciclo di pagamento:</span>
+          <div id="billing-weeks-checkboxes" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            <p class="text-xs text-slate-500 italic">Nessuna settimana salvata nello storico.</p>
+          </div>
         </div>
-        <span class="text-[10px] text-slate-500">Sovrascrive stessa settimana</span>
-      </div>
 
-      <div id="history-container" class="space-y-3">
-        <p class="text-xs text-slate-500 italic text-center py-2">Nessun ordine nello storico.</p>
-      </div>
-    </section>
+        <!-- Totali per Commensale -->
+        <div id="billing-totals-grid" class="grid grid-cols-3 gap-2 pt-1">
+          <!-- Popolato dinamicamente -->
+        </div>
+
+        <!-- Totale Generale -->
+        <div class="p-3 bg-emerald-950/30 border border-emerald-800/50 rounded-xl flex justify-between items-center">
+          <div>
+            <span class="text-xs font-bold text-emerald-300 block">TOTALE COMPLESSIVO</span>
+            <span class="text-[10px] text-emerald-400/70" id="billing-total-meals">0 pasti totali</span>
+          </div>
+          <span class="text-lg font-extrabold text-emerald-400" id="billing-grand-total">0,00 €</span>
+        </div>
+      </section>
+
+      <!-- Archivio Storico Dettagliato -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <h2 class="font-bold text-sm text-slate-200">📜 Storico Ordinazioni</h2>
+          <span class="text-[10px] text-slate-500">Sovrascrive stessa settimana</span>
+        </div>
+
+        <div id="history-archive-list" class="space-y-3">
+          <p class="text-xs text-slate-500 italic text-center py-4">Lo storico è ancora vuoto.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PAGINA 3: COMPILA MENU, SCELTE & INVIO ALLO CHEF                      -->
+    <!-- ===================================================================== -->
+    <div id="page-compile" class="space-y-6 hidden">
+
+      <!-- Passaggio 1: Input Menu -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">1</span>
+            <h2 class="font-bold text-sm text-slate-200">Carica Menu dello Chef</h2>
+          </div>
+          <button onclick="enableManualEdit()" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+            ✏️ Compila Manuale
+          </button>
+        </div>
+
+        <!-- Tab Selettore Input -->
+        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+          <button id="tab-text" onclick="switchInputTab('text')" class="flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm">Testo Incollato</button>
+          <button id="tab-file" onclick="switchInputTab('file')" class="flex-1 py-2 rounded-lg text-slate-400">PDF / Documenti</button>
+        </div>
+
+        <!-- Area Testo -->
+        <div id="container-text">
+          <textarea id="menu-text" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono" placeholder="Incolla qui il messaggio del menu inviato dallo chef..."></textarea>
+        </div>
+
+        <!-- Area File -->
+        <div id="container-file" class="hidden">
+          <label for="menu-file" class="border-2 border-dashed border-slate-800 hover:border-slate-700 bg-slate-950 rounded-xl p-6 text-center block cursor-pointer">
+            <input type="file" id="menu-file" accept=".pdf,text/*" class="hidden" onchange="handleFileUpload(event)">
+            <span class="text-2xl block mb-1">📄</span>
+            <span id="file-label-text" class="text-xs text-slate-400 block">Tocca per selezionare un file PDF o Testo</span>
+          </label>
+        </div>
+
+        <button id="btn-process" onclick="parseMenuTextLocal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+          ⚡ Estrai e Sincronizza Menu
+        </button>
+      </section>
+
+      <!-- Editor Menu Settimanale -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">📋 Menu della Settimana (Modificabile)</h3>
+          <span class="text-[10px] text-slate-500">2 Primi e 2 Secondi</span>
+        </div>
+        <div id="editor-days-container" class="space-y-4"></div>
+      </section>
+
+      <!-- Passaggio 2: Scelte Collega -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">2</span>
+          <h2 class="font-bold text-sm text-slate-200">Seleziona Piatti e Presenze</h2>
+        </div>
+
+        <!-- Selettore Persona -->
+        <div class="grid grid-cols-3 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
+          <button id="btn-user-Elia" onclick="setActiveUser('Elia')" class="py-2 rounded-lg bg-blue-600 text-white shadow-sm">Elia</button>
+          <button id="btn-user-Simone" onclick="setActiveUser('Simone')" class="py-2 rounded-lg text-slate-400">Simone</button>
+          <button id="btn-user-Adrian" onclick="setActiveUser('Adrian')" class="py-2 rounded-lg text-slate-400">Adrian</button>
+        </div>
+
+        <!-- Settimana di Riferimento per Storico (Default: Settimana Prossima) -->
+        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-semibold text-slate-300 block">Settimana del menu:</span>
+            <span class="text-[11px] text-blue-400 font-bold" id="week-range-label">Sett. Lunedì - Venerdì</span>
+          </div>
+          <input type="date" id="reference-monday-input" onchange="onReferenceDateChange()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+        </div>
+
+        <!-- Toggle Presenza Intera Settimana -->
+        <div class="flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
+          <span id="presence-text" class="text-xs font-medium text-slate-300">Presenza di Elia in settimana:</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="presence-check" class="sr-only peer" checked onchange="togglePresence()">
+            <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+
+        <!-- Form Opzioni Giornaliere -->
+        <div id="selection-forms-container" class="space-y-4"></div>
+
+        <!-- Pulsanti Salva nello Storico & WhatsApp Personale -->
+        <div class="space-y-2 pt-2">
+          <button onclick="saveCurrentWeekToHistory()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-md shadow-indigo-950/50">
+            💾 Salva / Aggiorna Settimana di <span id="btn-save-name" class="font-bold underline">Elia</span> nello Storico
+          </button>
+
+          <button onclick="sharePersonalWhatsApp()" class="w-full bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold py-2.5 rounded-xl text-xs border border-emerald-900/50 transition flex items-center justify-center gap-2">
+            📲 Invia Scheda Personale di <span id="btn-personal-name" class="font-bold underline">Elia</span> su WhatsApp
+          </button>
+        </div>
+      </section>
+
+      <!-- Passaggio 3: Riepilogo e WhatsApp Chef -->
+      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">3</span>
+          <h2 class="font-bold text-sm text-slate-200">Totali da Inviare allo Chef</h2>
+        </div>
+
+        <div id="summary-text-box" class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono whitespace-pre-wrap text-slate-300 leading-relaxed"></div>
+
+        <button onclick="shareWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2">
+          💬 Invia Totali allo Chef su WhatsApp
+        </button>
+      </section>
+
+    </div>
 
   </main>
+
+  <!-- Barra di Navigazione Fissa in Basso (3 Pagine) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-50">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 h-16">
+      <button id="nav-today" onclick="switchPage('today')" class="flex flex-col items-center justify-center gap-1 text-blue-400 border-t-2 border-blue-500 bg-slate-800/40 transition">
+        <span class="text-lg leading-none">🍽️</span>
+        <span class="text-[11px] font-bold">Oggi & Sett.</span>
+      </button>
+
+      <button id="nav-history" onclick="switchPage('history')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition">
+        <span class="text-lg leading-none">💰</span>
+        <span class="text-[11px] font-medium">Storico & Conti</span>
+      </button>
+
+      <button id="nav-compile" onclick="switchPage('compile')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition">
+        <span class="text-lg leading-none">✏️</span>
+        <span class="text-[11px] font-medium">Compila</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notifica Rapida -->
+  <div id="toast-msg" class="fixed top-16 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl z-50 transition-opacity duration-300 opacity-0 pointer-events-none">
+    Salvato!
+  </div>
 
   <script>
     const firebaseConfig = {
@@ -209,16 +304,16 @@
       databaseURL: "https://mensa-aziendale-961a3-default-rtdb.europe-west1.firebasedatabase.app"
     };
 
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
     const DAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì'];
     const USERS = ['Elia', 'Simone', 'Adrian'];
     const MEAL_PRICE = 6.50;
 
-    let activeTab = 'text';
+    let currentPage = 'today';
+    let activeInputTab = 'text';
     let activeUser = 'Elia';
-    let db = null;
-    let selectedWeekMonday = '';
-    let selectedBillingWeeks = new Set();
-    let billingInitialized = false;
 
     let menuState = {
       'Lunedì': { p1: '', p2: '', s1: '', s2: '' },
@@ -229,154 +324,485 @@
     };
 
     let userSelections = {
-      Elia: { presence: { Lunedì: true, Martedì: true, Mercoledì: true, Giovedì: true, Venerdì: true }, choices: {} },
-      Simone: { presence: { Lunedì: true, Martedì: true, Mercoledì: true, Giovedì: true, Venerdì: true }, choices: {} },
-      Adrian: { presence: { Lunedì: true, Martedì: true, Mercoledì: true, Giovedì: true, Venerdì: true }, choices: {} }
+      Elia: { active: true, choices: {} },
+      Simone: { active: true, choices: {} },
+      Adrian: { active: true, choices: {} }
     };
 
-    let historyData = [];
+    let historyRecords = [];
+    let selectedBillingWeekKeys = new Set();
+    let billingInitialized = false;
 
     DAYS.forEach(d => {
       USERS.forEach(u => {
-        userSelections[u].choices[d] = { primo: '', secondo: '' };
+        userSelections[u].choices[d] = { primo: '', secondo: '', present: true };
       });
     });
 
-    // --- GESTIONE DATE E SETTIMANE INTERE ---
-    function getMondayISO(dateInput) {
-      const d = new Date(dateInput);
-      d.setHours(12, 0, 0, 0);
-      const day = d.getDay(); // 0 = Dom, 1 = Lun, ..., 6 = Sab
-      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-      const monday = new Date(d.setDate(diff));
-      const yyyy = monday.getFullYear();
-      const mm = String(monday.getMonth() + 1).padStart(2, '0');
-      const dd = String(monday.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
 
-    function getDefaultTargetMonday() {
-      const now = new Date();
-      // Se è Giovedì (4), Venerdì (5), Sabato (6) o Domenica (0), propone di default il lunedì prossimo
-      const day = now.getDay();
-      if (day === 4 || day === 5 || day === 6 || day === 0) {
-        now.setDate(now.getDate() + 4);
-      }
-      return getMondayISO(now);
-    }
-
-    function formatWeekLabel(mondayISO) {
-      if (!mondayISO || !mondayISO.includes('-')) return mondayISO || 'Settimana';
-      const [y, m, d] = mondayISO.split('-').map(Number);
-      const mon = new Date(y, m - 1, d, 12, 0, 0);
-      const fri = new Date(y, m - 1, d + 4, 12, 0, 0);
-      const monStr = mon.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-      const friStr = fri.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-      return `Sett. ${monStr} – ${friStr}`;
-    }
-
-    function getEntryWeekKey(item) {
-      if (item.weekKey) return item.weekKey;
-      // Fallback per vecchi record salvati prima di questo aggiornamento
-      if (item.timestamp) return getMondayISO(new Date(item.timestamp));
-      return item.date || 'legacy';
-    }
-
-    function onWeekDateChange(val) {
-      if (!val) return;
-      selectedWeekMonday = getMondayISO(val);
-      const dateInput = document.getElementById('week-reference-date');
-      if (dateInput) dateInput.value = selectedWeekMonday;
-      updateWeekRangeLabel();
-    }
-
-    function updateWeekRangeLabel() {
-      const labelEl = document.getElementById('week-range-label');
-      if (labelEl) {
-        labelEl.innerText = formatWeekLabel(selectedWeekMonday);
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      selectedWeekMonday = getDefaultTargetMonday();
-      const dateInput = document.getElementById('week-reference-date');
-      if (dateInput) dateInput.value = selectedWeekMonday;
-      updateWeekRangeLabel();
-
-      renderEditor();
-      renderSelections();
-      updateSummaryUIOnly();
-      renderHistory();
-      renderBilling();
+    window.onload = () => {
+      initDefaultReferenceDate();
+      renderTodayAndWeekOverview();
       initFirebaseSync();
-    });
+    };
 
+    // =========================================================================
+    // NAVIGAZIONE TRA LE 3 PAGINE
+    // =========================================================================
+    function switchPage(page) {
+      currentPage = page;
+      const pages = ['today', 'history', 'compile'];
+      pages.forEach(p => {
+        const el = document.getElementById(`page-${p}`);
+        const navBtn = document.getElementById(`nav-${p}`);
+        if (p === page) {
+          el.classList.remove('hidden');
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-blue-400 border-t-2 border-blue-500 bg-slate-800/40 transition';
+          navBtn.querySelector('span:last-child').classList.add('font-bold');
+        } else {
+          el.classList.add('hidden');
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition';
+          navBtn.querySelector('span:last-child').classList.remove('font-bold');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast-msg');
+      t.innerText = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2800);
+    }
+
+    // =========================================================================
+    // SINCRONIZZAZIONE FIREBASE
+    // =========================================================================
     function initFirebaseSync() {
       const statusEl = document.getElementById('sync-status');
-      
-      try {
-        if (!firebase.apps.length) {
-          firebase.initializeApp(firebaseConfig);
-        }
-        db = firebase.database();
 
-        db.ref('mensa_data').on('value', snapshot => {
-          const data = snapshot.val();
-          if (data) {
-            if (data.menuState) menuState = data.menuState;
-            if (data.userSelections) {
-              USERS.forEach(u => {
-                if (data.userSelections[u]) {
-                  if (!data.userSelections[u].presence) {
-                    const oldActive = data.userSelections[u].active !== false;
-                    data.userSelections[u].presence = { Lunedì: oldActive, Martedì: oldActive, Mercoledì: oldActive, Giovedì: oldActive, Venerdì: oldActive };
-                  }
-                  userSelections[u] = data.userSelections[u];
-                }
-              });
-            }
-            if (data.historyData) {
-              historyData = Array.isArray(data.historyData) ? data.historyData : Object.values(data.historyData);
-            } else {
-              historyData = [];
-            }
-
-            if (!billingInitialized && historyData.length > 0) {
-              selectLastNWeeks(4, false);
-              billingInitialized = true;
-            }
-            
-            renderEditor();
-            renderSelections();
-            updateSummaryUIOnly();
-            renderHistory();
-            renderBilling();
+      db.ref('mensa_data').on('value', snapshot => {
+        const data = snapshot.val();
+        if (data) {
+          if (data.menuState) menuState = data.menuState;
+          if (data.userSelections) {
+            USERS.forEach(u => {
+              if (data.userSelections[u]) {
+                userSelections[u].active = data.userSelections[u].active !== false;
+                DAYS.forEach(d => {
+                  const savedChoice = data.userSelections[u].choices?.[d] || {};
+                  userSelections[u].choices[d] = {
+                    primo: savedChoice.primo || '',
+                    secondo: savedChoice.secondo || '',
+                    present: savedChoice.present !== false
+                  };
+                });
+              }
+            });
           }
+          if (data.history) {
+            historyRecords = Array.isArray(data.history) ? data.history : Object.values(data.history);
+          } else {
+            historyRecords = [];
+          }
+        }
 
-          statusEl.className = 'px-2.5 py-1 bg-emerald-950/60 text-emerald-400 text-[11px] font-semibold rounded-lg border border-emerald-800/50 flex items-center gap-1.5';
-          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Online / Sincronizzato';
-        }, err => {
-          statusEl.className = 'px-2.5 py-1 bg-rose-950/60 text-rose-400 text-[11px] font-semibold rounded-lg border border-rose-800/50 flex items-center gap-1.5';
-          statusEl.innerHTML = '⚠️ Errore Sincronizzazione';
-        });
-      } catch (e) {
-        statusEl.className = 'px-2.5 py-1 bg-amber-950/60 text-amber-400 text-[11px] font-semibold rounded-lg border border-amber-800/50 flex items-center gap-1.5';
+        renderTodayAndWeekOverview();
+        renderEditor();
+        renderSelections();
+        updateSummaryUIOnly();
+        renderHistoryAndBilling();
+
+        statusEl.className = 'px-2.5 py-1 bg-emerald-950/60 text-emerald-400 text-[11px] font-semibold rounded-lg border border-emerald-800/50 flex items-center gap-1.5';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Sincronizzato';
+      }, () => {
+        statusEl.className = 'px-2.5 py-1 bg-rose-950/60 text-rose-400 text-[11px] font-semibold rounded-lg border border-rose-800/50 flex items-center gap-1.5';
         statusEl.innerHTML = '⚠️ Offline';
-      }
+      });
     }
 
     function pushDataToFirebase() {
-      if (db) {
-        db.ref('mensa_data').set({
-          menuState: menuState,
-          userSelections: userSelections,
-          historyData: historyData
-        });
+      db.ref('mensa_data').update({
+        menuState: menuState,
+        userSelections: userSelections
+      });
+    }
+
+    // =========================================================================
+    // PAGINA 1: RENDER OGGI IN EVIDENZA + RIEPILOGO SETTIMANALE PER PERSONA
+    // =========================================================================
+    function getTodayInfo() {
+      const now = new Date();
+      const jsDay = now.getDay(); // 0 = Dom, 1 = Lun, ..., 5 = Ven, 6 = Sab
+      const dateStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+
+      if (jsDay >= 1 && jsDay <= 5) {
+        return {
+          dayName: DAYS[jsDay - 1],
+          isWeekend: false,
+          badge: 'OGGI',
+          dateLabel: `${DAYS[jsDay - 1]} ${dateStr}`
+        };
+      } else {
+        return {
+          dayName: 'Lunedì',
+          isWeekend: true,
+          badge: 'PROSSIMO LUNEDÌ',
+          dateLabel: `Weekend (${dateStr})`
+        };
       }
     }
 
-    function switchTab(tab) {
-      activeTab = tab;
+    function buildPersonRowHTML(user, dayName, compact = false) {
+      const uData = userSelections[user];
+      const isWeekActive = uData && uData.active;
+      const choice = uData?.choices?.[dayName] || { primo: '', secondo: '', present: true };
+      const isDayPresent = isWeekActive && (choice.present !== false);
+
+      if (!isDayPresent) {
+        return `
+          <div class="flex items-center justify-between ${compact ? 'py-1.5 px-2.5' : 'p-2.5'} rounded-xl bg-slate-950/60 border border-slate-800/70 opacity-60">
+            <span class="text-xs font-bold text-slate-400">${user}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-950/60 text-amber-400 border border-amber-800/40 font-medium">Assente</span>
+          </div>
+        `;
+      }
+
+      const primo = choice.primo || '—';
+      const secondo = choice.secondo || '—';
+      const hasDishes = choice.primo || choice.secondo;
+
+      return `
+        <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-blue-400 tracking-wide">${user}</span>
+            ${!hasDishes ? '<span class="text-[10px] text-slate-500 italic">Non ancora scelto</span>' : ''}
+          </div>
+          <div class="grid grid-cols-1 gap-1 text-xs">
+            <div class="flex items-start gap-2">
+              <span class="text-[10px] font-bold uppercase text-slate-500 w-12 shrink-0 pt-0.5">1° Primo</span>
+              <span class="text-slate-100 font-medium leading-snug">${primo}</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="text-[10px] font-bold uppercase text-slate-500 w-12 shrink-0 pt-0.5">2° Sec.</span>
+              <span class="text-slate-200 font-medium leading-snug">${secondo}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTodayAndWeekOverview() {
+      const todayInfo = getTodayInfo();
+      document.getElementById('today-badge').innerText = todayInfo.badge;
+      document.getElementById('today-title').innerText = todayInfo.dayName.toUpperCase();
+      document.getElementById('today-date-label').innerText = todayInfo.dateLabel;
+
+      const todayContainer = document.getElementById('today-per-person-list');
+      todayContainer.innerHTML = USERS.map(u => buildPersonRowHTML(u, todayInfo.dayName, false)).join('');
+
+      const weekContainer = document.getElementById('week-overview-list');
+      weekContainer.innerHTML = '';
+
+      DAYS.forEach(day => {
+        const isHighlighted = (day === todayInfo.dayName);
+        const card = document.createElement('div');
+        card.className = isHighlighted
+          ? 'bg-slate-900/90 rounded-2xl p-3.5 border border-blue-500/40 space-y-2.5'
+          : 'bg-slate-900 rounded-2xl p-3.5 border border-slate-800 space-y-2.5';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="text-xs font-bold ${isHighlighted ? 'text-blue-400' : 'text-slate-200'} uppercase tracking-wider">
+              ${isHighlighted ? '📍 ' : ''}${day}
+            </span>
+            ${isHighlighted ? '<span class="text-[10px] font-bold text-blue-400 bg-blue-950/60 px-2 py-0.5 rounded border border-blue-800/50">In evidenza sopra</span>' : ''}
+          </div>
+          <div class="space-y-2">
+            ${USERS.map(u => buildPersonRowHTML(u, day, true)).join('')}
+          </div>
+        `;
+        weekContainer.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // GESTIONE DATE SETTIMANA (SEMPRE SETTIMANA PROSSIMA DI DEFAULT)
+    // =========================================================================
+    function getMondayOfDate(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      d.setDate(diff);
+      return d;
+    }
+
+    function getNextMonday(dateObj) {
+      const currentMonday = getMondayOfDate(dateObj);
+      currentMonday.setDate(currentMonday.getDate() + 7);
+      return currentMonday;
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatWeekLabel(mondayISO) {
+      if (!mondayISO || !mondayISO.includes('-')) return 'Settimana generica';
+      const [y, m, d] = mondayISO.split('-').map(Number);
+      const mon = new Date(y, m - 1, d);
+      const fri = new Date(y, m - 1, d + 4);
+      const fMon = mon.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      const fFri = fri.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      return `Sett. ${fMon} - ${fFri}`;
+    }
+
+    function initDefaultReferenceDate() {
+      // Imposta sempre in automatico il Lunedì della settimana successiva
+      const nextMon = getNextMonday(new Date());
+      const iso = formatDateISO(nextMon);
+      document.getElementById('reference-monday-input').value = iso;
+      document.getElementById('week-range-label').innerText = formatWeekLabel(iso);
+    }
+
+    function onReferenceDateChange() {
+      const input = document.getElementById('reference-monday-input');
+      if (!input.value) return;
+      const [y, m, d] = input.value.split('-').map(Number);
+      const monday = getMondayOfDate(new Date(y, m - 1, d));
+      const iso = formatDateISO(monday);
+      input.value = iso;
+      document.getElementById('week-range-label').innerText = formatWeekLabel(iso);
+    }
+
+    function saveCurrentWeekToHistory() {
+      const weekKey = document.getElementById('reference-monday-input').value || formatDateISO(getNextMonday(new Date()));
+      const weekLabel = formatWeekLabel(weekKey);
+      const uData = userSelections[activeUser];
+
+      let presentDays = 0;
+      const details = {};
+
+      DAYS.forEach(day => {
+        const c = uData.choices[day] || { primo: '', secondo: '', present: true };
+        const isPresent = uData.active && (c.present !== false) && (Boolean(c.primo) || Boolean(c.secondo));
+        if (isPresent) presentDays++;
+        details[day] = {
+          present: isPresent,
+          primo: c.primo || '',
+          secondo: c.secondo || ''
+        };
+      });
+
+      const newRecord = {
+        id: `${weekKey}_${activeUser}`,
+        weekKey: weekKey,
+        weekLabel: weekLabel,
+        user: activeUser,
+        daysCount: presentDays,
+        cost: Number((presentDays * MEAL_PRICE).toFixed(2)),
+        details: details
+      };
+
+      const existingIdx = historyRecords.findIndex(r =>
+        (r.id && r.id === newRecord.id) || (r.weekKey === weekKey && r.user === activeUser)
+      );
+
+      let updatedHistory = [...historyRecords];
+      if (existingIdx !== -1) {
+        updatedHistory[existingIdx] = newRecord;
+      } else {
+        updatedHistory.unshift(newRecord);
+      }
+
+      updatedHistory.sort((a, b) => (b.weekKey || '').localeCompare(a.weekKey || ''));
+      if (updatedHistory.length > 36) {
+        updatedHistory = updatedHistory.slice(0, 36);
+      }
+
+      selectedBillingWeekKeys.add(weekKey);
+      db.ref('mensa_data/history').set(updatedHistory);
+      showToast(existingIdx !== -1 ? `Aggiornata ${weekLabel} per ${activeUser}!` : `Salvata ${weekLabel} per ${activeUser}!`);
+    }
+
+    // Sposta in avanti di 7 giorni tutti i record salvati su una settimana (utile per correggere la settimana 07/12 -> 14/12)
+    function shiftWeekForward(oldWeekKey) {
+      if (!oldWeekKey || !oldWeekKey.includes('-')) return;
+      const [y, m, d] = oldWeekKey.split('-').map(Number);
+      const newMon = new Date(y, m - 1, d + 7);
+      const newWeekKey = formatDateISO(newMon);
+      const newWeekLabel = formatWeekLabel(newWeekKey);
+
+      const updated = historyRecords.map(r => {
+        if (r.weekKey === oldWeekKey) {
+          return {
+            ...r,
+            id: `${newWeekKey}_${r.user}`,
+            weekKey: newWeekKey,
+            weekLabel: newWeekLabel
+          };
+        }
+        return r;
+      });
+
+      updated.sort((a, b) => (b.weekKey || '').localeCompare(a.weekKey || ''));
+      selectedBillingWeekKeys.delete(oldWeekKey);
+      selectedBillingWeekKeys.add(newWeekKey);
+      db.ref('mensa_data/history').set(updated);
+      showToast(`Spostato tutto a ${newWeekLabel}!`);
+    }
+
+    function deleteHistoryRecord(recordId) {
+      const filtered = historyRecords.filter(r => (r.id || `${r.weekKey}_${r.user}`) !== recordId);
+      db.ref('mensa_data/history').set(filtered);
+      showToast('Scheda eliminata dallo storico');
+    }
+
+    // =========================================================================
+    // PAGINA 2: RENDER STORICO E CONTEGGIO ECONOMICO A BLOCCHI
+    // =========================================================================
+    function getUniqueWeeksFromHistory() {
+      const map = new Map();
+      historyRecords.forEach(r => {
+        const key = r.weekKey || r.date || 'legacy';
+        const label = r.weekLabel || (r.date ? `Settimana (${r.date})` : 'Settimana');
+        if (!map.has(key)) {
+          map.set(key, { key, label });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => b.key.localeCompare(a.key));
+    }
+
+    function selectLastNWeeks(n) {
+      const weeks = getUniqueWeeksFromHistory();
+      selectedBillingWeekKeys.clear();
+      weeks.slice(0, n).forEach(w => selectedBillingWeekKeys.add(w.key));
+      renderHistoryAndBilling();
+    }
+
+    function toggleBillingWeek(weekKey) {
+      if (selectedBillingWeekKeys.has(weekKey)) {
+        selectedBillingWeekKeys.delete(weekKey);
+      } else {
+        selectedBillingWeekKeys.add(weekKey);
+      }
+      renderHistoryAndBilling();
+    }
+
+    function renderHistoryAndBilling() {
+      const weeks = getUniqueWeeksFromHistory();
+
+      if (!billingInitialized && weeks.length > 0) {
+        weeks.slice(0, 4).forEach(w => selectedBillingWeekKeys.add(w.key));
+        billingInitialized = true;
+      }
+
+      const cbContainer = document.getElementById('billing-weeks-checkboxes');
+      if (weeks.length === 0) {
+        cbContainer.innerHTML = `<p class="text-xs text-slate-500 italic">Nessuna settimana salvata nello storico.</p>`;
+      } else {
+        cbContainer.innerHTML = weeks.map(w => {
+          const checked = selectedBillingWeekKeys.has(w.key);
+          return `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950 border ${checked ? 'border-blue-500/50' : 'border-slate-800'}">
+              <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBillingWeek('${w.key}')" class="rounded text-blue-600 bg-slate-900 border-slate-700 focus:ring-0">
+                <span class="text-xs font-semibold ${checked ? 'text-slate-100' : 'text-slate-400'}">${w.label}</span>
+              </label>
+              ${w.key.includes('-') ? `
+                <button onclick="shiftWeekForward('${w.key}')" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-blue-400 border border-slate-700 transition" title="Sposta alla settimana successiva (+7 giorni)">
+                  ↪️ +1 sett.
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const totals = {
+        Elia: { days: 0, euro: 0 },
+        Simone: { days: 0, euro: 0 },
+        Adrian: { days: 0, euro: 0 }
+      };
+
+      historyRecords.forEach(r => {
+        const key = r.weekKey || r.date || 'legacy';
+        if (selectedBillingWeekKeys.has(key) && totals[r.user]) {
+          const dCount = Number(r.daysCount || r.days || 0);
+          totals[r.user].days += dCount;
+          totals[r.user].euro += dCount * MEAL_PRICE;
+        }
+      });
+
+      const grid = document.getElementById('billing-totals-grid');
+      grid.innerHTML = USERS.map(u => `
+        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 text-center space-y-1">
+          <span class="text-xs font-bold text-blue-400 block">${u}</span>
+          <span class="text-sm font-extrabold text-slate-100 block">${totals[u].euro.toFixed(2).replace('.', ',')} €</span>
+          <span class="text-[10px] text-slate-400 block">${totals[u].days} pasti</span>
+        </div>
+      `).join('');
+
+      const grandDays = totals.Elia.days + totals.Simone.days + totals.Adrian.days;
+      const grandEuro = totals.Elia.euro + totals.Simone.euro + totals.Adrian.euro;
+      document.getElementById('billing-total-meals').innerText = `${grandDays} pasti totali (${selectedBillingWeekKeys.size} sett. selezionate)`;
+      document.getElementById('billing-grand-total').innerText = `${grandEuro.toFixed(2).replace('.', ',')} €`;
+
+      // Render Archivio Storico (senza data di salvataggio fuorviante)
+      const archiveEl = document.getElementById('history-archive-list');
+      if (historyRecords.length === 0) {
+        archiveEl.innerHTML = `<p class="text-xs text-slate-500 italic text-center py-4">Lo storico è ancora vuoto. Vai su "Compila" per salvare la settimana.</p>`;
+        return;
+      }
+
+      archiveEl.innerHTML = historyRecords.map(r => {
+        const recId = r.id || `${r.weekKey}_${r.user}`;
+        const label = r.weekLabel || 'Settimana';
+        const dCount = Number(r.daysCount || r.days || 0);
+        const cost = (dCount * MEAL_PRICE).toFixed(2).replace('.', ',');
+
+        let daysListHTML = '';
+        if (r.details) {
+          daysListHTML = DAYS.map(day => {
+            const dInfo = r.details[day];
+            if (!dInfo || !dInfo.present) {
+              return `<div class="text-[11px] text-slate-500 flex justify-between"><span>${day.slice(0, 3)}:</span><span>Assente</span></div>`;
+            }
+            return `<div class="text-[11px] text-slate-300 flex justify-between gap-2"><span class="text-slate-400 font-semibold shrink-0">${day.slice(0, 3)}:</span><span class="text-right">${dInfo.primo || '-'} + ${dInfo.secondo || '-'}</span></div>`;
+          }).join('');
+        }
+
+        return `
+          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+              <div>
+                <span class="text-xs font-bold text-blue-400">${r.user}</span>
+                <span class="text-xs text-slate-200 font-semibold ml-1.5">• ${label}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-emerald-400">${dCount} gg (${cost} €)</span>
+                <button onclick="deleteHistoryRecord('${recId}')" class="text-slate-500 hover:text-rose-400 text-xs p-1" title="Elimina">🗑️</button>
+              </div>
+            </div>
+            <div class="space-y-1">
+              ${daysListHTML}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // PAGINA 3: COMPILAZIONE MENU, SCELTE E WHATSAPP
+    // =========================================================================
+    function switchInputTab(tab) {
+      activeInputTab = tab;
       document.getElementById('tab-text').className = tab === 'text' ? 'flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm' : 'flex-1 py-2 rounded-lg text-slate-400';
       document.getElementById('tab-file').className = tab === 'file' ? 'flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm' : 'flex-1 py-2 rounded-lg text-slate-400';
       document.getElementById('container-text').classList.toggle('hidden', tab !== 'text');
@@ -386,7 +812,6 @@
     async function handleFileUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
-
       document.getElementById('file-label-text').innerText = file.name;
 
       if (file.type === 'application/pdf') {
@@ -399,11 +824,11 @@
           txt += content.items.map(item => item.str).join(' ') + '\n';
         }
         document.getElementById('menu-text').value = txt;
-        switchTab('text');
+        switchInputTab('text');
       } else if (file.type.startsWith('text/')) {
         const txt = await file.text();
         document.getElementById('menu-text').value = txt;
-        switchTab('text');
+        switchInputTab('text');
       }
     }
 
@@ -447,6 +872,7 @@
       });
 
       pushDataToFirebase();
+      showToast('Menu estratto e sincronizzato!');
     }
 
     function enableManualEdit() {
@@ -465,7 +891,6 @@
 
     function renderEditor() {
       const container = document.getElementById('editor-days-container');
-      if (!container) return;
       container.innerHTML = '';
 
       DAYS.forEach(day => {
@@ -477,19 +902,19 @@
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">1° Primo</label>
-              <input type="text" value="${d.p1.replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 1">
+              <input type="text" value="${(d.p1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 1">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">2° Primo</label>
-              <input type="text" value="${d.p2.replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 2">
+              <input type="text" value="${(d.p2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 2">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">1° Secondo</label>
-              <input type="text" value="${d.s1.replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 1">
+              <input type="text" value="${(d.s1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 1">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">2° Secondo</label>
-              <input type="text" value="${d.s2.replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 2">
+              <input type="text" value="${(d.s2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 2">
             </div>
           </div>
         `;
@@ -501,98 +926,103 @@
       activeUser = user;
       USERS.forEach(u => {
         const btn = document.getElementById(`btn-user-${u}`);
-        if (btn) {
-          if (u === user) {
-            btn.className = 'py-2 rounded-lg bg-blue-600 text-white shadow-sm';
-          } else {
-            btn.className = 'py-2 rounded-lg text-slate-400 hover:text-slate-200';
-          }
+        if (u === user) {
+          btn.className = 'py-2 rounded-lg bg-blue-600 text-white shadow-sm';
+        } else {
+          btn.className = 'py-2 rounded-lg text-slate-400 hover:text-slate-200';
         }
       });
 
-      const saveBtnName = document.getElementById('btn-save-name');
-      if (saveBtnName) saveBtnName.innerText = user;
-
+      document.getElementById('presence-text').innerText = `Presenza di ${user} in settimana:`;
+      document.getElementById('presence-check').checked = userSelections[user] ? userSelections[user].active : true;
+      document.getElementById('btn-personal-name').innerText = user;
+      document.getElementById('btn-save-name').innerText = user;
       renderSelections();
     }
 
-    function toggleDailyPresence(day) {
-      if (!userSelections[activeUser].presence) {
-        userSelections[activeUser].presence = { Lunedì: true, Martedì: true, Mercoledì: true, Giovedì: true, Venerdì: true };
-      }
-      userSelections[activeUser].presence[day] = !userSelections[activeUser].presence[day];
+    function togglePresence() {
+      const isChecked = document.getElementById('presence-check').checked;
+      userSelections[activeUser].active = isChecked;
+      pushDataToFirebase();
+    }
+
+    function toggleDayPresence(day) {
+      const current = userSelections[activeUser].choices[day].present !== false;
+      userSelections[activeUser].choices[day].present = !current;
       pushDataToFirebase();
     }
 
     function selectUserOption(day, course, value) {
       userSelections[activeUser].choices[day][course] = value;
+      userSelections[activeUser].choices[day].present = true;
       pushDataToFirebase();
     }
 
     function renderSelections() {
       const container = document.getElementById('selection-forms-container');
-      if (!container) return;
       container.innerHTML = '';
+
+      if (!userSelections[activeUser] || !userSelections[activeUser].active) {
+        container.innerHTML = `
+          <div class="p-3 bg-amber-950/40 border border-amber-800/50 text-amber-300 rounded-xl text-xs text-center">
+            ${activeUser} è segnato come ASSENTE tutta la settimana.
+          </div>`;
+        return;
+      }
 
       DAYS.forEach(day => {
         const m = menuState[day] || { p1: '', p2: '', s1: '', s2: '' };
-        const userChoice = userSelections[activeUser].choices[day] || { primo: '', secondo: '' };
-        const userPresence = userSelections[activeUser].presence || {};
-        const isPresent = userPresence[day] !== false;
+        const userChoice = userSelections[activeUser].choices[day] || { primo: '', secondo: '', present: true };
+        const isDayPresent = userChoice.present !== false;
 
         const card = document.createElement('div');
-        card.className = `p-3 bg-slate-950 rounded-xl border ${isPresent ? 'border-slate-800' : 'border-amber-900/40 opacity-75'} space-y-3 transition`;
+        card.className = `p-3 bg-slate-950 rounded-xl border ${isDayPresent ? 'border-slate-800' : 'border-amber-900/50 opacity-75'} space-y-3`;
 
         const primiOptions = [m.p1, m.p2].filter(Boolean);
         const secondiOptions = [m.s1, m.s2].filter(Boolean);
 
         card.innerHTML = `
-          <div class="font-bold text-xs text-slate-200 border-b border-slate-800 pb-2 flex justify-between items-center">
+          <div class="font-bold text-xs text-slate-200 border-b border-slate-800 pb-1.5 flex justify-between items-center">
             <span>📅 ${day.toUpperCase()}</span>
-            <label class="flex items-center gap-1.5 cursor-pointer">
-              <span class="text-[10px] text-slate-400">${isPresent ? 'Presente' : 'Assente'}</span>
-              <input type="checkbox" ${isPresent ? 'checked' : ''} onchange="toggleDailyPresence('${day}')" class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0">
+            <label class="flex items-center gap-1.5 text-[11px] font-medium cursor-pointer text-slate-400">
+              <input type="checkbox" ${isDayPresent ? 'checked' : ''} onchange="toggleDayPresence('${day}')" class="rounded text-blue-600 bg-slate-900 border-slate-700 focus:ring-0">
+              <span>${isDayPresent ? 'Presente' : 'Assente'}</span>
             </label>
           </div>
 
-          ${isPresent ? `
-          <!-- Primi -->
-          <div>
-            <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Primo:</span>
-            <div class="space-y-1">
-              ${primiOptions.length > 0 ? primiOptions.map(p => `
-                <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
-                  <input type="radio" name="${activeUser}-${day}-primo" value="${p.replace(/"/g, '&quot;')}" ${userChoice.primo === p ? 'checked' : ''} onchange="selectUserOption('${day}', 'primo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
-                  <span class="text-slate-300">${p}</span>
-                </label>
-              `).join('') : '<span class="text-xs text-slate-600 italic">Nessun primo inserito</span>'}
+          ${isDayPresent ? `
+            <!-- Primi -->
+            <div>
+              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Primo:</span>
+              <div class="space-y-1">
+                ${primiOptions.length > 0 ? primiOptions.map(p => `
+                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
+                    <input type="radio" name="${activeUser}-${day}-primo" value="${p.replace(/"/g, '&quot;')}" ${userChoice.primo === p ? 'checked' : ''} onchange="selectUserOption('${day}', 'primo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
+                    <span class="text-slate-300">${p}</span>
+                  </label>
+                `).join('') : '<span class="text-xs text-slate-600 italic">Nessun primo inserito</span>'}
+              </div>
             </div>
-          </div>
 
-          <!-- Secondi -->
-          <div>
-            <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Secondo:</span>
-            <div class="space-y-1">
-              ${secondiOptions.length > 0 ? secondiOptions.map(s => `
-                <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
-                  <input type="radio" name="${activeUser}-${day}-secondo" value="${s.replace(/"/g, '&quot;')}" ${userChoice.secondo === s ? 'checked' : ''} onchange="selectUserOption('${day}', 'secondo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
-                  <span class="text-slate-300">${s}</span>
-                </label>
-              `).join('') : '<span class="text-xs text-slate-600 italic">Nessun secondo inserito</span>'}
+            <!-- Secondi -->
+            <div>
+              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Secondo:</span>
+              <div class="space-y-1">
+                ${secondiOptions.length > 0 ? secondiOptions.map(s => `
+                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
+                    <input type="radio" name="${activeUser}-${day}-secondo" value="${s.replace(/"/g, '&quot;')}" ${userChoice.secondo === s ? 'checked' : ''} onchange="selectUserOption('${day}', 'secondo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
+                    <span class="text-slate-300">${s}</span>
+                  </label>
+                `).join('') : '<span class="text-xs text-slate-600 italic">Nessun secondo inserito</span>'}
+              </div>
             </div>
-          </div>
-          ` : `
-            <div class="text-[11px] text-slate-500 italic py-1">Nessun pasto richiesto per ${day}.</div>
-          `}
+          ` : `<div class="text-[11px] text-amber-400/90 italic">Nessun pasto ordinato per ${day}.</div>`}
         `;
         container.appendChild(card);
       });
     }
 
     function updateSummaryUIOnly() {
-      const summaryBox = document.getElementById('summary-text-box');
-      if (!summaryBox) return;
-
       let out = "📋 *ORDINAZIONE MENSA SETTIMANALE*\n\n";
 
       DAYS.forEach(day => {
@@ -600,12 +1030,11 @@
         let secondiCounts = {};
 
         USERS.forEach(u => {
-          const userP = userSelections[u] ? userSelections[u].presence : null;
-          const isPresent = userP ? userP[day] !== false : true;
-
-          if (isPresent && userSelections[u] && userSelections[u].choices && userSelections[u].choices[day]) {
-            const p = userSelections[u].choices[day].primo;
-            const s = userSelections[u].choices[day].secondo;
+          const uData = userSelections[u];
+          const choice = uData?.choices?.[day];
+          if (uData && uData.active && choice && choice.present !== false) {
+            const p = choice.primo;
+            const s = choice.secondo;
             if (p) primiCounts[p] = (primiCounts[p] || 0) + 1;
             if (s) secondiCounts[s] = (secondiCounts[s] || 0) + 1;
           }
@@ -625,256 +1054,39 @@
         if (secondiKeys.length === 0) {
           out += "  - Nessuna scelta\n";
         } else {
-          secondiKeys.forEach(k => out += `  • ${secondiKeys[k]}x ${k}\n`);
+          secondiKeys.forEach(k => out += `  • ${secondiCounts[k]}x ${k}\n`);
         }
         out += "\n";
       });
 
-      summaryBox.innerText = out;
+      document.getElementById('summary-text-box').innerText = out;
     }
 
     function shareWhatsApp() {
-      const summaryBox = document.getElementById('summary-text-box');
-      if (summaryBox) {
-        window.open(`https://wa.me/?text=${encodeURIComponent(summaryBox.innerText)}`, '_blank');
-      }
+      const text = document.getElementById('summary-text-box').innerText;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     }
 
-    // --- SALVATAGGIO STORICO CON SOVRASCRITTURA STESSA SETTIMANA ---
-    function saveUserToHistory() {
-      const uData = userSelections[activeUser];
-      const weekKey = selectedWeekMonday || getDefaultTargetMonday();
-      const weekLabel = formatWeekLabel(weekKey);
-      const now = new Date();
-      const savedOnStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-
-      let details = [];
-      DAYS.forEach(day => {
-        const isPresent = uData.presence ? uData.presence[day] !== false : true;
-        if (isPresent) {
-          const choice = uData.choices[day] || {};
-          details.push({
-            day: day,
-            primo: choice.primo || 'Non selezionato',
-            secondo: choice.secondo || 'Non selezionato'
-          });
-        } else {
-          details.push({
-            day: day,
-            primo: 'ASSENTE',
-            secondo: 'ASSENTE'
-          });
-        }
-      });
-
-      const entryData = {
-        id: `${activeUser}_${weekKey}`,
-        user: activeUser,
-        weekKey: weekKey,
-        weekLabel: weekLabel,
-        date: `${weekLabel} (agg. ${savedOnStr})`,
-        timestamp: Date.now(),
-        details: details
-      };
-
-      // Cerca se esiste già un salvataggio per lo stesso collega nella stessa settimana
-      const existingIndex = historyData.findIndex(item => item.user === activeUser && getEntryWeekKey(item) === weekKey);
-      let actionMsg = '';
-
-      if (existingIndex !== -1) {
-        historyData[existingIndex] = entryData;
-        actionMsg = `Settimana (${weekLabel}) di ${activeUser} aggiornata (sovrascritta) nello storico!`;
-      } else {
-        historyData.unshift(entryData);
-        actionMsg = `Settimana (${weekLabel}) di ${activeUser} salvata nello storico!`;
-      }
-
-      // Ordina per settimana più recente e mantiene fino a 30 record (~10 settimane per 3 utenti)
-      historyData.sort((a, b) => getEntryWeekKey(b).localeCompare(getEntryWeekKey(a)));
-      if (historyData.length > 30) historyData = historyData.slice(0, 30);
-
-      // Assicura che la settimana appena salvata sia inclusa nel calcolo costi
-      selectedBillingWeeks.add(weekKey);
-
-      pushDataToFirebase();
-      alert(actionMsg);
-    }
-
-    function deleteHistoryEntry(index) {
-      const item = historyData[index];
-      if (!item) return;
-      if (confirm(`Vuoi eliminare dallo storico la scheda di ${item.user} (${item.weekLabel || item.date})?`)) {
-        historyData.splice(index, 1);
-        pushDataToFirebase();
-      }
-    }
-
-    function renderHistory() {
-      const container = document.getElementById('history-container');
-      if (!container) return;
-      container.innerHTML = '';
-
-      if (historyData.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-2">Nessun ordine presente nello storico.</p>';
+    function sharePersonalWhatsApp() {
+      if (!userSelections[activeUser] || !userSelections[activeUser].active) {
+        alert(`${activeUser} risulta assente questa settimana.`);
         return;
       }
 
-      historyData.forEach((item, idx) => {
-        const card = document.createElement('div');
-        card.className = 'p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2';
+      let text = `🍽️ *MENU SETTIMANALE DI ${activeUser.toUpperCase()}*\n\n`;
 
-        let rows = (item.details || []).map(d => {
-          if (d.primo === 'ASSENTE') {
-            return `
-              <div class="flex justify-between items-start text-[11px] py-0.5 border-b border-slate-900/60 last:border-0">
-                <span class="font-semibold text-slate-400 w-16">${d.day.slice(0, 3)}:</span>
-                <span class="text-amber-500 font-semibold text-right flex-1">Assente</span>
-              </div>`;
-          }
-          
-          const piatti = [d.primo, d.secondo].filter(p => p && p !== 'Non selezionato').join(' + ');
-          return `
-            <div class="flex justify-between items-start text-[11px] py-0.5 border-b border-slate-900/60 last:border-0">
-              <span class="font-semibold text-slate-400 w-16">${d.day.slice(0, 3)}:</span>
-              <span class="text-slate-300 text-right flex-1">${piatti || 'Nessuna scelta'}</span>
-            </div>`;
-        }).join('');
-
-        card.innerHTML = `
-          <div class="flex justify-between items-center border-b border-slate-800 pb-1.5 text-xs">
-            <div>
-              <span class="font-bold text-blue-400">${item.user}</span>
-              <span class="text-[11px] text-slate-300 ml-1.5 font-medium">• ${item.weekLabel || formatWeekLabel(getEntryWeekKey(item))}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] text-slate-500">${item.date}</span>
-              <button onclick="deleteHistoryEntry(${idx})" title="Elimina" class="text-slate-500 hover:text-rose-400 text-xs px-1">🗑️</button>
-            </div>
-          </div>
-          <div class="space-y-0.5">
-            ${rows}
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    // --- CONTEGGIO COSTI PER BLOCCHI DI SETTIMANE INTERE ---
-    function getAvailableWeeks() {
-      const weekMap = new Map();
-      historyData.forEach(item => {
-        const wk = getEntryWeekKey(item);
-        if (!weekMap.has(wk)) {
-          weekMap.set(wk, item.weekLabel || formatWeekLabel(wk));
-        }
-      });
-      return Array.from(weekMap.entries())
-        .sort((a, b) => b[0].localeCompare(a[0]))
-        .map(([key, label]) => ({ key, label }));
-    }
-
-    function toggleBillingWeek(weekKey) {
-      if (selectedBillingWeeks.has(weekKey)) {
-        selectedBillingWeeks.delete(weekKey);
-      } else {
-        selectedBillingWeeks.add(weekKey);
-      }
-      renderBilling();
-    }
-
-    function selectLastNWeeks(n, shouldRender = true) {
-      const weeks = getAvailableWeeks();
-      selectedBillingWeeks = new Set(weeks.slice(0, n).map(w => w.key));
-      if (shouldRender) renderBilling();
-    }
-
-    function renderBilling() {
-      const selectorContainer = document.getElementById('billing-weeks-selector');
-      const container = document.getElementById('billing-container');
-      if (!container || !selectorContainer) return;
-
-      const availableWeeks = getAvailableWeeks();
-
-      // Pulisci eventuali chiavi non più presenti
-      const validKeys = new Set(availableWeeks.map(w => w.key));
-      selectedBillingWeeks.forEach(k => {
-        if (!validKeys.has(k)) selectedBillingWeeks.delete(k);
-      });
-
-      if (availableWeeks.length === 0) {
-        selectorContainer.innerHTML = '<p class="text-[11px] text-slate-500 italic">Salva almeno una settimana nello storico per calcolare i costi.</p>';
-      } else {
-        selectorContainer.innerHTML = `
-          <div class="flex justify-between items-center mb-1.5">
-            <span class="text-[11px] font-semibold text-slate-400">Settimane incluse (${selectedBillingWeeks.size}):</span>
-            <div class="flex gap-1.5">
-              <button onclick="selectLastNWeeks(4)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-blue-400 px-2 py-0.5 rounded-md border border-slate-700">Ultime 4 sett.</button>
-              <button onclick="selectLastNWeeks(5)" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700">Ultime 5 sett.</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${availableWeeks.map(w => {
-              const isChecked = selectedBillingWeeks.has(w.key);
-              return `
-                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] cursor-pointer transition ${isChecked ? 'bg-blue-950/50 border-blue-500/60 text-blue-200 font-semibold' : 'bg-slate-950 border-slate-800 text-slate-400'}">
-                  <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleBillingWeek('${w.key}')" class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0">
-                  <span>${w.label}</span>
-                </label>
-              `;
-            }).join('')}
-          </div>
-        `;
-      }
-
-      container.innerHTML = '';
-
-      let userTotals = {
-        Elia: 0,
-        Simone: 0,
-        Adrian: 0
-      };
-
-      // Calcola i giorni totali solo per le settimane selezionate nel blocco
-      historyData.forEach(item => {
-        const wk = getEntryWeekKey(item);
-        if (selectedBillingWeeks.has(wk) && userTotals.hasOwnProperty(item.user)) {
-          (item.details || []).forEach(d => {
-            if (d.primo !== 'ASSENTE') {
-              userTotals[item.user] += 1;
-            }
-          });
+      DAYS.forEach(day => {
+        const choice = userSelections[activeUser].choices[day];
+        if (choice && choice.present === false) {
+          text += `*${day.toUpperCase()}*\n• Assente\n\n`;
+        } else {
+          text += `*${day.toUpperCase()}*\n`;
+          text += `• Primo: ${choice?.primo || 'Non selezionato'}\n`;
+          text += `• Secondo: ${choice?.secondo || 'Non selezionato'}\n\n`;
         }
       });
 
-      let grandTotalCost = 0;
-
-      USERS.forEach(u => {
-        const daysCount = userTotals[u];
-        const userCost = daysCount * MEAL_PRICE;
-        grandTotalCost += userCost;
-
-        const card = document.createElement('div');
-        card.className = 'p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center';
-        card.innerHTML = `
-          <div>
-            <h4 class="font-bold text-xs text-slate-200">${u}</h4>
-            <span class="text-[10px] text-slate-400">${daysCount} pasti nel blocco selezionato</span>
-          </div>
-          <div class="text-right">
-            <span class="text-sm font-bold text-emerald-400">${userCost.toFixed(2)} €</span>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-
-      // Totale Complessivo Blocco
-      const totalCard = document.createElement('div');
-      totalCard.className = 'p-3 bg-slate-800/60 rounded-xl border border-slate-700 flex justify-between items-center mt-1';
-      totalCard.innerHTML = `
-        <span class="font-bold text-xs text-slate-300 uppercase tracking-wider">Totale Blocco (${selectedBillingWeeks.size} sett.):</span>
-        <span class="text-base font-extrabold text-emerald-400">${grandTotalCost.toFixed(2)} €</span>
-      `;
-      container.appendChild(totalCard);
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     }
   </script>
 </body>
