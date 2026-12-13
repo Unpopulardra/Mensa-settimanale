@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Mensa Settimanale</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" id="meta-theme-color" content="#0f172a">
   <link rel="apple-touch-icon" href="icon.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -32,27 +32,48 @@
       }
     }
   </script>
+  <script>
+    // Applica subito il tema prima del rendering per evitare flash
+    (function() {
+      const savedTheme = localStorage.getItem('mensa_theme') || 'auto';
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme === 'dark' || (savedTheme === 'auto' && prefersDark);
+      document.documentElement.classList.toggle('dark', isDark);
+    })();
+  </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body { padding-bottom: 5.5rem; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen font-sans transition-colors duration-200">
 
   <!-- Header Fisso -->
-  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex justify-between items-center">
-      <div class="flex items-center space-x-3">
-        <div class="p-2 bg-blue-600/20 text-blue-400 rounded-xl border border-blue-500/30 text-base">
+  <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 transition-colors">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
+      <div class="flex items-center space-x-2.5 min-w-0">
+        <div class="p-2 bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-500/30 text-base shrink-0">
           🍴
         </div>
-        <div>
-          <h1 class="font-bold text-slate-100 text-base leading-tight">Mensa Settimanale</h1>
-          <p class="text-[11px] text-slate-400">Elia • Simone • Adrian</p>
+        <div class="truncate">
+          <h1 class="font-bold text-slate-900 dark:text-slate-100 text-base leading-tight truncate">Mensa Settimanale</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Elia • Simone • Adrian</p>
         </div>
       </div>
-      <div id="sync-status" class="px-2.5 py-1 bg-amber-950/60 text-amber-400 text-[11px] font-semibold rounded-lg border border-amber-800/50 flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Connessione...
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Selettore Tema (Auto / Chiaro / Scuro) -->
+        <div class="flex bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px]" title="Tema interfaccia">
+          <button id="theme-btn-auto" onclick="setThemeMode('auto')" class="px-1.5 py-1 rounded-md font-semibold transition" title="Automatico (segue il telefono)">🔄</button>
+          <button id="theme-btn-light" onclick="setThemeMode('light')" class="px-1.5 py-1 rounded-md font-semibold transition" title="Tema Chiaro">☀️</button>
+          <button id="theme-btn-dark" onclick="setThemeMode('dark')" class="px-1.5 py-1 rounded-md font-semibold transition" title="Tema Scuro">🌙</button>
+        </div>
+
+        <!-- Stato Sync -->
+        <div id="sync-status" class="px-2 py-1 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 text-[11px] font-semibold rounded-lg border border-amber-200 dark:border-amber-800/50 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse"></span>
+          <span class="hidden sm:inline">Connessione...</span>
+        </div>
       </div>
     </div>
   </header>
@@ -60,18 +81,39 @@
   <main class="max-w-2xl mx-auto px-4 py-5">
 
     <!-- ===================================================================== -->
-    <!-- PAGINA 1: OGGI & SETTIMANA (RIEPILOGO PER PERSONA AL BOX MENSA)       -->
+    <!-- PAGINA 1: OGGI & SETTIMANA (RIEPILOGO INTELLIGENTE DA STORICO)        -->
     <!-- ===================================================================== -->
     <div id="page-today" class="space-y-5">
 
+      <!-- Barra Navigazione Settimana Visualizzata -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-2.5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
+        <button onclick="changeDisplayWeek(-7)" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-950 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold transition" title="Settimana precedente">
+          ‹
+        </button>
+
+        <div class="text-center flex-1 min-w-0">
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <span id="display-week-title" class="text-xs font-extrabold text-slate-900 dark:text-slate-100">Sett. corrente</span>
+            <span id="display-week-source-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 font-semibold">Da Storico</span>
+          </div>
+          <button id="btn-reset-current-week" onclick="resetDisplayWeekToCurrent()" class="hidden text-[10px] text-blue-600 dark:text-blue-400 font-semibold underline mt-0.5">
+            Torna a questa settimana
+          </button>
+        </div>
+
+        <button onclick="changeDisplayWeek(7)" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-950 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold transition" title="Settimana successiva">
+          ›
+        </button>
+      </div>
+
       <!-- Card Giorno Corrente in Evidenza -->
-      <section id="today-highlight-card" class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/40 rounded-2xl p-4 border-2 border-blue-500/60 shadow-lg shadow-blue-950/30 space-y-3">
-        <div class="flex justify-between items-center border-b border-slate-800/80 pb-2.5">
+      <section id="today-highlight-card" class="bg-gradient-to-br from-white via-blue-50/60 to-blue-100/70 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/40 rounded-2xl p-4 border-2 border-blue-500/70 dark:border-blue-500/60 shadow-lg shadow-blue-900/5 dark:shadow-blue-950/30 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800/80 pb-2.5">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-extrabold uppercase tracking-wider rounded-md" id="today-badge">OGGI</span>
-            <h2 class="font-bold text-base text-white" id="today-title">Caricamento...</h2>
+            <h2 class="font-bold text-base text-slate-900 dark:text-white" id="today-title">Caricamento...</h2>
           </div>
-          <span class="text-[11px] text-blue-300 font-medium" id="today-date-label"></span>
+          <span class="text-[11px] text-blue-700 dark:text-blue-300 font-semibold" id="today-date-label"></span>
         </div>
 
         <div id="today-per-person-list" class="space-y-2.5">
@@ -82,8 +124,8 @@
       <!-- Resto della Settimana -->
       <section class="space-y-3">
         <div class="flex items-center justify-between px-1">
-          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">📅 Riepilogo Intera Settimana</h3>
-          <span class="text-[11px] text-slate-500">Diviso per persona</span>
+          <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">📅 Riepilogo Intera Settimana</h3>
+          <span class="text-[11px] text-slate-400 dark:text-slate-500">Diviso per persona</span>
         </div>
 
         <div id="week-overview-list" class="space-y-3">
@@ -99,17 +141,17 @@
     <div id="page-history" class="space-y-6 hidden">
 
       <!-- Conteggio Economico a Blocchi di Settimane -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
-            <h2 class="font-bold text-sm text-slate-100 flex items-center gap-1.5">💰 Conteggio Blocco Settimane</h2>
-            <p class="text-[11px] text-slate-400">Tariffa: <span class="text-emerald-400 font-semibold">6,50 €</span> a pasto</p>
+            <h2 class="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">💰 Conteggio Blocco Settimane</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tariffa: <span class="text-emerald-600 dark:text-emerald-400 font-semibold">6,50 €</span> a pasto</p>
           </div>
           <div class="flex gap-1.5">
-            <button onclick="selectLastNWeeks(4)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-700 transition">
+            <button onclick="selectLastNWeeks(4)" class="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition">
               Ultime 4
             </button>
-            <button onclick="selectLastNWeeks(5)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-700 transition">
+            <button onclick="selectLastNWeeks(5)" class="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 text-[11px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition">
               Ultime 5
             </button>
           </div>
@@ -117,9 +159,9 @@
 
         <!-- Selezione Settimane da includere nel conteggio -->
         <div class="space-y-2">
-          <span class="text-[11px] font-semibold text-slate-400 block">Seleziona le settimane del ciclo di pagamento:</span>
+          <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Seleziona le settimane del ciclo di pagamento:</span>
           <div id="billing-weeks-checkboxes" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-            <p class="text-xs text-slate-500 italic">Nessuna settimana salvata nello storico.</p>
+            <p class="text-xs text-slate-400 dark:text-slate-500 italic">Nessuna settimana salvata nello storico.</p>
           </div>
         </div>
 
@@ -129,24 +171,24 @@
         </div>
 
         <!-- Totale Generale -->
-        <div class="p-3 bg-emerald-950/30 border border-emerald-800/50 rounded-xl flex justify-between items-center">
+        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-xl flex justify-between items-center">
           <div>
-            <span class="text-xs font-bold text-emerald-300 block">TOTALE COMPLESSIVO</span>
-            <span class="text-[10px] text-emerald-400/70" id="billing-total-meals">0 pasti totali</span>
+            <span class="text-xs font-bold text-emerald-800 dark:text-emerald-300 block">TOTALE COMPLESSIVO</span>
+            <span class="text-[10px] text-emerald-600 dark:text-emerald-400/70" id="billing-total-meals">0 pasti totali</span>
           </div>
-          <span class="text-lg font-extrabold text-emerald-400" id="billing-grand-total">0,00 €</span>
+          <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400" id="billing-grand-total">0,00 €</span>
         </div>
       </section>
 
       <!-- Archivio Storico Dettagliato -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-          <h2 class="font-bold text-sm text-slate-200">📜 Storico Ordinazioni</h2>
-          <span class="text-[10px] text-slate-500">Sovrascrive stessa settimana</span>
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h2 class="font-bold text-sm text-slate-800 dark:text-slate-200">📜 Storico Ordinazioni</h2>
+          <span class="text-[10px] text-slate-400 dark:text-slate-500">Sovrascrive stessa settimana</span>
         </div>
 
         <div id="history-archive-list" class="space-y-3">
-          <p class="text-xs text-slate-500 italic text-center py-4">Lo storico è ancora vuoto.</p>
+          <p class="text-xs text-slate-400 dark:text-slate-500 italic text-center py-4">Lo storico è ancora vuoto.</p>
         </div>
       </section>
 
@@ -158,80 +200,80 @@
     <div id="page-compile" class="space-y-6 hidden">
 
       <!-- Passaggio 1: Input Menu -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div class="flex justify-between items-center">
           <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">1</span>
-            <h2 class="font-bold text-sm text-slate-200">Carica Menu dello Chef</h2>
+            <span class="w-6 h-6 rounded-full bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">1</span>
+            <h2 class="font-bold text-sm text-slate-800 dark:text-slate-200">Carica Menu dello Chef</h2>
           </div>
-          <button onclick="enableManualEdit()" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+          <button onclick="enableManualEdit()" class="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-medium">
             ✏️ Compila Manuale
           </button>
         </div>
 
         <!-- Tab Selettore Input -->
-        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
-          <button id="tab-text" onclick="switchInputTab('text')" class="flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm">Testo Incollato</button>
-          <button id="tab-file" onclick="switchInputTab('file')" class="flex-1 py-2 rounded-lg text-slate-400">PDF / Documenti</button>
+        <div class="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-medium">
+          <button id="tab-text" onclick="switchInputTab('text')" class="flex-1 py-2 rounded-lg bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-bold shadow-sm">Testo Incollato</button>
+          <button id="tab-file" onclick="switchInputTab('file')" class="flex-1 py-2 rounded-lg text-slate-500 dark:text-slate-400">PDF / Documenti</button>
         </div>
 
         <!-- Area Testo -->
         <div id="container-text">
-          <textarea id="menu-text" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono" placeholder="Incolla qui il messaggio del menu inviato dallo chef..."></textarea>
+          <textarea id="menu-text" rows="5" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500 font-mono" placeholder="Incolla qui il messaggio del menu inviato dallo chef..."></textarea>
         </div>
 
         <!-- Area File -->
         <div id="container-file" class="hidden">
-          <label for="menu-file" class="border-2 border-dashed border-slate-800 hover:border-slate-700 bg-slate-950 rounded-xl p-6 text-center block cursor-pointer">
+          <label for="menu-file" class="border-2 border-dashed border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl p-6 text-center block cursor-pointer">
             <input type="file" id="menu-file" accept=".pdf,text/*" class="hidden" onchange="handleFileUpload(event)">
             <span class="text-2xl block mb-1">📄</span>
-            <span id="file-label-text" class="text-xs text-slate-400 block">Tocca per selezionare un file PDF o Testo</span>
+            <span id="file-label-text" class="text-xs text-slate-500 dark:text-slate-400 block">Tocca per selezionare un file PDF o Testo</span>
           </label>
         </div>
 
-        <button id="btn-process" onclick="parseMenuTextLocal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+        <button id="btn-process" onclick="parseMenuTextLocal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-sm">
           ⚡ Estrai e Sincronizza Menu
         </button>
       </section>
 
       <!-- Editor Menu Settimanale -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">📋 Menu della Settimana (Modificabile)</h3>
-          <span class="text-[10px] text-slate-500">2 Primi e 2 Secondi</span>
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h3 class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">📋 Menu della Settimana (Modificabile)</h3>
+          <span class="text-[10px] text-slate-400 dark:text-slate-500">2 Primi e 2 Secondi</span>
         </div>
         <div id="editor-days-container" class="space-y-4"></div>
       </section>
 
       <!-- Passaggio 2: Scelte Collega -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">2</span>
-          <h2 class="font-bold text-sm text-slate-200">Seleziona Piatti e Presenze</h2>
+          <span class="w-6 h-6 rounded-full bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">2</span>
+          <h2 class="font-bold text-sm text-slate-800 dark:text-slate-200">Seleziona Piatti e Presenze</h2>
         </div>
 
         <!-- Selettore Persona -->
-        <div class="grid grid-cols-3 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
+        <div class="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold">
           <button id="btn-user-Elia" onclick="setActiveUser('Elia')" class="py-2 rounded-lg bg-blue-600 text-white shadow-sm">Elia</button>
-          <button id="btn-user-Simone" onclick="setActiveUser('Simone')" class="py-2 rounded-lg text-slate-400">Simone</button>
-          <button id="btn-user-Adrian" onclick="setActiveUser('Adrian')" class="py-2 rounded-lg text-slate-400">Adrian</button>
+          <button id="btn-user-Simone" onclick="setActiveUser('Simone')" class="py-2 rounded-lg text-slate-500 dark:text-slate-400">Simone</button>
+          <button id="btn-user-Adrian" onclick="setActiveUser('Adrian')" class="py-2 rounded-lg text-slate-500 dark:text-slate-400">Adrian</button>
         </div>
 
         <!-- Settimana di Riferimento per Storico (Default: Settimana Prossima) -->
-        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <span class="text-xs font-semibold text-slate-300 block">Settimana del menu:</span>
-            <span class="text-[11px] text-blue-400 font-bold" id="week-range-label">Sett. Lunedì - Venerdì</span>
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-300 block">Settimana del menu:</span>
+            <span class="text-[11px] text-blue-600 dark:text-blue-400 font-bold" id="week-range-label">Sett. Lunedì - Venerdì</span>
           </div>
-          <input type="date" id="reference-monday-input" onchange="onReferenceDateChange()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+          <input type="date" id="reference-monday-input" onchange="onReferenceDateChange()" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500">
         </div>
 
         <!-- Toggle Presenza Intera Settimana -->
-        <div class="flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
-          <span id="presence-text" class="text-xs font-medium text-slate-300">Presenza di Elia in settimana:</span>
+        <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
+          <span id="presence-text" class="text-xs font-medium text-slate-700 dark:text-slate-300">Presenza di Elia in settimana:</span>
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" id="presence-check" class="sr-only peer" checked onchange="togglePresence()">
-            <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+            <div class="w-9 h-5 bg-slate-300 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
           </label>
         </div>
 
@@ -240,26 +282,26 @@
 
         <!-- Pulsanti Salva nello Storico & WhatsApp Personale -->
         <div class="space-y-2 pt-2">
-          <button onclick="saveCurrentWeekToHistory()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-md shadow-indigo-950/50">
+          <button onclick="saveCurrentWeekToHistory()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-md shadow-indigo-900/10 dark:shadow-indigo-950/50">
             💾 Salva / Aggiorna Settimana di <span id="btn-save-name" class="font-bold underline">Elia</span> nello Storico
           </button>
 
-          <button onclick="sharePersonalWhatsApp()" class="w-full bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold py-2.5 rounded-xl text-xs border border-emerald-900/50 transition flex items-center justify-center gap-2">
+          <button onclick="sharePersonalWhatsApp()" class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-semibold py-2.5 rounded-xl text-xs border border-emerald-200 dark:border-emerald-900/50 transition flex items-center justify-center gap-2">
             📲 Invia Scheda Personale di <span id="btn-personal-name" class="font-bold underline">Elia</span> su WhatsApp
           </button>
         </div>
       </section>
 
       <!-- Passaggio 3: Riepilogo e WhatsApp Chef -->
-      <section class="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-4">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">3</span>
-          <h2 class="font-bold text-sm text-slate-200">Totali da Inviare allo Chef</h2>
+          <span class="w-6 h-6 rounded-full bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center border border-blue-500/30">3</span>
+          <h2 class="font-bold text-sm text-slate-800 dark:text-slate-200">Totali da Inviare allo Chef</h2>
         </div>
 
-        <div id="summary-text-box" class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-mono whitespace-pre-wrap text-slate-300 leading-relaxed"></div>
+        <div id="summary-text-box" class="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono whitespace-pre-wrap text-slate-800 dark:text-slate-300 leading-relaxed"></div>
 
-        <button onclick="shareWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2">
+        <button onclick="shareWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-sm">
           💬 Invia Totali allo Chef su WhatsApp
         </button>
       </section>
@@ -269,19 +311,19 @@
   </main>
 
   <!-- Barra di Navigazione Fissa in Basso (3 Pagine) -->
-  <nav class="fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-50">
+  <nav class="fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 z-50 transition-colors">
     <div class="max-w-2xl mx-auto grid grid-cols-3 h-16">
-      <button id="nav-today" onclick="switchPage('today')" class="flex flex-col items-center justify-center gap-1 text-blue-400 border-t-2 border-blue-500 bg-slate-800/40 transition">
+      <button id="nav-today" onclick="switchPage('today')" class="flex flex-col items-center justify-center gap-1 text-blue-600 dark:text-blue-400 border-t-2 border-blue-600 dark:border-blue-500 bg-blue-50/50 dark:bg-slate-800/40 transition">
         <span class="text-lg leading-none">🍽️</span>
         <span class="text-[11px] font-bold">Oggi & Sett.</span>
       </button>
 
-      <button id="nav-history" onclick="switchPage('history')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition">
+      <button id="nav-history" onclick="switchPage('history')" class="flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border-t-2 border-transparent transition">
         <span class="text-lg leading-none">💰</span>
         <span class="text-[11px] font-medium">Storico & Conti</span>
       </button>
 
-      <button id="nav-compile" onclick="switchPage('compile')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition">
+      <button id="nav-compile" onclick="switchPage('compile')" class="flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border-t-2 border-transparent transition">
         <span class="text-lg leading-none">✏️</span>
         <span class="text-[11px] font-medium">Compila</span>
       </button>
@@ -314,6 +356,10 @@
     let currentPage = 'today';
     let activeInputTab = 'text';
     let activeUser = 'Elia';
+    let themeMode = localStorage.getItem('mensa_theme') || 'auto';
+
+    // Settimana visualizzata nella pagina principale ("Oggi & Settimana")
+    let displayWeekMondayISO = '';
 
     let menuState = {
       'Lunedì': { p1: '', p2: '', s1: '', s2: '' },
@@ -343,7 +389,46 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
 
+    // =========================================================================
+    // GESTIONE TEMA (AUTO / CHIARO / SCURO)
+    // =========================================================================
+    function applyTheme() {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = themeMode === 'dark' || (themeMode === 'auto' && prefersDark);
+
+      document.documentElement.classList.toggle('dark', isDark);
+
+      const metaTheme = document.getElementById('meta-theme-color');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+      }
+
+      ['auto', 'light', 'dark'].forEach(mode => {
+        const btn = document.getElementById(`theme-btn-${mode}`);
+        if (!btn) return;
+        if (mode === themeMode) {
+          btn.className = 'px-1.5 py-1 rounded-md font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm transition';
+        } else {
+          btn.className = 'px-1.5 py-1 rounded-md font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition';
+        }
+      });
+    }
+
+    function setThemeMode(mode) {
+      themeMode = mode;
+      localStorage.setItem('mensa_theme', mode);
+      applyTheme();
+      const labels = { auto: 'Tema Automatico (segue telefono)', light: 'Tema Chiaro attivato', dark: 'Tema Scuro attivato' };
+      showToast(labels[mode]);
+    }
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (themeMode === 'auto') applyTheme();
+    });
+
     window.onload = () => {
+      applyTheme();
+      displayWeekMondayISO = getDefaultDisplayWeekMonday();
       initDefaultReferenceDate();
       renderTodayAndWeekOverview();
       initFirebaseSync();
@@ -360,11 +445,11 @@
         const navBtn = document.getElementById(`nav-${p}`);
         if (p === page) {
           el.classList.remove('hidden');
-          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-blue-400 border-t-2 border-blue-500 bg-slate-800/40 transition';
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-blue-600 dark:text-blue-400 border-t-2 border-blue-600 dark:border-blue-500 bg-blue-50/50 dark:bg-slate-800/40 transition';
           navBtn.querySelector('span:last-child').classList.add('font-bold');
         } else {
           el.classList.add('hidden');
-          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition';
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border-t-2 border-transparent transition';
           navBtn.querySelector('span:last-child').classList.remove('font-bold');
         }
       });
@@ -416,11 +501,11 @@
         updateSummaryUIOnly();
         renderHistoryAndBilling();
 
-        statusEl.className = 'px-2.5 py-1 bg-emerald-950/60 text-emerald-400 text-[11px] font-semibold rounded-lg border border-emerald-800/50 flex items-center gap-1.5';
-        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Sincronizzato';
+        statusEl.className = 'px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold rounded-lg border border-emerald-200 dark:border-emerald-800/50 flex items-center gap-1.5';
+        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span><span class="hidden sm:inline">Sincronizzato</span>';
       }, () => {
-        statusEl.className = 'px-2.5 py-1 bg-rose-950/60 text-rose-400 text-[11px] font-semibold rounded-lg border border-rose-800/50 flex items-center gap-1.5';
-        statusEl.innerHTML = '⚠️ Offline';
+        statusEl.className = 'px-2 py-1 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 text-[11px] font-semibold rounded-lg border border-rose-200 dark:border-rose-800/50 flex items-center gap-1.5';
+        statusEl.innerHTML = '⚠️<span class="hidden sm:inline"> Offline</span>';
       });
     }
 
@@ -432,41 +517,97 @@
     }
 
     // =========================================================================
-    // PAGINA 1: RENDER OGGI IN EVIDENZA + RIEPILOGO SETTIMANALE PER PERSONA
+    // PAGINA 1: LOGICA INTELLIGENTE DA STORICO + FALLBACK MENU ATTIVO
     // =========================================================================
-    function getTodayInfo() {
+    function getDefaultDisplayWeekMonday() {
+      const now = new Date();
+      const jsDay = now.getDay(); // 0 = Dom, 1..5 = Lun..Ven, 6 = Sab
+      // Sabato o Domenica mostra già la settimana entrante; Lun-Ven mantiene la settimana corrente
+      if (jsDay === 6 || jsDay === 0) {
+        return formatDateISO(getNextMonday(now));
+      }
+      return formatDateISO(getMondayOfDate(now));
+    }
+
+    function changeDisplayWeek(offsetDays) {
+      const [y, m, d] = displayWeekMondayISO.split('-').map(Number);
+      const target = new Date(y, m - 1, d + offsetDays);
+      displayWeekMondayISO = formatDateISO(getMondayOfDate(target));
+      renderTodayAndWeekOverview();
+    }
+
+    function resetDisplayWeekToCurrent() {
+      displayWeekMondayISO = getDefaultDisplayWeekMonday();
+      renderTodayAndWeekOverview();
+    }
+
+    function getSelectionsForWeek(weekKey) {
+      // Cerca nello storico i record salvati per questa settimana (weekKey)
+      const weekHistory = historyRecords.filter(r => r.weekKey === weekKey && r.details);
+
+      if (weekHistory.length > 0) {
+        const resolved = {};
+        USERS.forEach(u => {
+          const rec = weekHistory.find(r => r.user === u);
+          if (rec && rec.details) {
+            resolved[u] = { active: true, choices: {} };
+            DAYS.forEach(day => {
+              const dInfo = rec.details[day];
+              resolved[u].choices[day] = dInfo
+                ? { primo: dInfo.primo || '', secondo: dInfo.secondo || '', present: dInfo.present !== false }
+                : { primo: '', secondo: '', present: false };
+            });
+          } else {
+            // Se un collega non ha ancora salvato nello storico quella settimana, usa lo stato attivo se coincide
+            resolved[u] = userSelections[u];
+          }
+        });
+        return { data: resolved, fromHistory: true };
+      }
+
+      // Fallback: se non c'è nulla nello storico per questa settimana, usa il menu attivo di Compila
+      return { data: userSelections, fromHistory: false };
+    }
+
+    function getTodayInfo(isCurrentDefaultWeek) {
       const now = new Date();
       const jsDay = now.getDay(); // 0 = Dom, 1 = Lun, ..., 5 = Ven, 6 = Sab
       const dateStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
 
+      if (!isCurrentDefaultWeek) {
+        return {
+          dayName: 'Lunedì',
+          badge: 'ANTEPRIMA',
+          dateLabel: formatWeekLabel(displayWeekMondayISO)
+        };
+      }
+
       if (jsDay >= 1 && jsDay <= 5) {
         return {
           dayName: DAYS[jsDay - 1],
-          isWeekend: false,
           badge: 'OGGI',
           dateLabel: `${DAYS[jsDay - 1]} ${dateStr}`
         };
       } else {
         return {
           dayName: 'Lunedì',
-          isWeekend: true,
           badge: 'PROSSIMO LUNEDÌ',
           dateLabel: `Weekend (${dateStr})`
         };
       }
     }
 
-    function buildPersonRowHTML(user, dayName, compact = false) {
-      const uData = userSelections[user];
+    function buildPersonRowHTML(weekSelections, user, dayName, compact = false) {
+      const uData = weekSelections[user];
       const isWeekActive = uData && uData.active;
       const choice = uData?.choices?.[dayName] || { primo: '', secondo: '', present: true };
       const isDayPresent = isWeekActive && (choice.present !== false);
 
       if (!isDayPresent) {
         return `
-          <div class="flex items-center justify-between ${compact ? 'py-1.5 px-2.5' : 'p-2.5'} rounded-xl bg-slate-950/60 border border-slate-800/70 opacity-60">
-            <span class="text-xs font-bold text-slate-400">${user}</span>
-            <span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-950/60 text-amber-400 border border-amber-800/40 font-medium">Assente</span>
+          <div class="flex items-center justify-between ${compact ? 'py-1.5 px-2.5' : 'p-2.5'} rounded-xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/70 opacity-70">
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-400">${user}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800/40 font-medium">Assente</span>
           </div>
         `;
       }
@@ -476,19 +617,19 @@
       const hasDishes = choice.primo || choice.secondo;
 
       return `
-        <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col gap-1">
+        <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-white/95 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 flex flex-col gap-1 shadow-2xs">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-blue-400 tracking-wide">${user}</span>
-            ${!hasDishes ? '<span class="text-[10px] text-slate-500 italic">Non ancora scelto</span>' : ''}
+            <span class="text-xs font-extrabold text-blue-600 dark:text-blue-400 tracking-wide">${user}</span>
+            ${!hasDishes ? '<span class="text-[10px] text-slate-400 dark:text-slate-500 italic">Non ancora scelto</span>' : ''}
           </div>
           <div class="grid grid-cols-1 gap-1 text-xs">
             <div class="flex items-start gap-2">
-              <span class="text-[10px] font-bold uppercase text-slate-500 w-12 shrink-0 pt-0.5">1° Primo</span>
-              <span class="text-slate-100 font-medium leading-snug">${primo}</span>
+              <span class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 w-12 shrink-0 pt-0.5">1° Primo</span>
+              <span class="text-slate-900 dark:text-slate-100 font-semibold leading-snug">${primo}</span>
             </div>
             <div class="flex items-start gap-2">
-              <span class="text-[10px] font-bold uppercase text-slate-500 w-12 shrink-0 pt-0.5">2° Sec.</span>
-              <span class="text-slate-200 font-medium leading-snug">${secondo}</span>
+              <span class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 w-12 shrink-0 pt-0.5">2° Sec.</span>
+              <span class="text-slate-700 dark:text-slate-200 font-medium leading-snug">${secondo}</span>
             </div>
           </div>
         </div>
@@ -496,13 +637,31 @@
     }
 
     function renderTodayAndWeekOverview() {
-      const todayInfo = getTodayInfo();
+      const defaultMonday = getDefaultDisplayWeekMonday();
+      if (!displayWeekMondayISO) displayWeekMondayISO = defaultMonday;
+      const isDefaultWeek = (displayWeekMondayISO === defaultMonday);
+
+      // Aggiorna barra settimana
+      document.getElementById('display-week-title').innerText = formatWeekLabel(displayWeekMondayISO);
+      document.getElementById('btn-reset-current-week').classList.toggle('hidden', isDefaultWeek);
+
+      const { data: activeWeekSelections, fromHistory } = getSelectionsForWeek(displayWeekMondayISO);
+      const badgeEl = document.getElementById('display-week-source-badge');
+      if (fromHistory) {
+        badgeEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 font-semibold';
+        badgeEl.innerText = 'Salvato in Storico';
+      } else {
+        badgeEl.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50 font-semibold';
+        badgeEl.innerText = 'Menu Attivo';
+      }
+
+      const todayInfo = getTodayInfo(isDefaultWeek);
       document.getElementById('today-badge').innerText = todayInfo.badge;
       document.getElementById('today-title').innerText = todayInfo.dayName.toUpperCase();
       document.getElementById('today-date-label').innerText = todayInfo.dateLabel;
 
       const todayContainer = document.getElementById('today-per-person-list');
-      todayContainer.innerHTML = USERS.map(u => buildPersonRowHTML(u, todayInfo.dayName, false)).join('');
+      todayContainer.innerHTML = USERS.map(u => buildPersonRowHTML(activeWeekSelections, u, todayInfo.dayName, false)).join('');
 
       const weekContainer = document.getElementById('week-overview-list');
       weekContainer.innerHTML = '';
@@ -511,18 +670,18 @@
         const isHighlighted = (day === todayInfo.dayName);
         const card = document.createElement('div');
         card.className = isHighlighted
-          ? 'bg-slate-900/90 rounded-2xl p-3.5 border border-blue-500/40 space-y-2.5'
-          : 'bg-slate-900 rounded-2xl p-3.5 border border-slate-800 space-y-2.5';
+          ? 'bg-white dark:bg-slate-900/90 rounded-2xl p-3.5 border border-blue-400 dark:border-blue-500/40 shadow-sm space-y-2.5'
+          : 'bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5';
 
         card.innerHTML = `
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="text-xs font-bold ${isHighlighted ? 'text-blue-400' : 'text-slate-200'} uppercase tracking-wider">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+            <span class="text-xs font-bold ${isHighlighted ? 'text-blue-600 dark:text-blue-400' : 'text-slate-800 dark:text-slate-200'} uppercase tracking-wider">
               ${isHighlighted ? '📍 ' : ''}${day}
             </span>
-            ${isHighlighted ? '<span class="text-[10px] font-bold text-blue-400 bg-blue-950/60 px-2 py-0.5 rounded border border-blue-800/50">In evidenza sopra</span>' : ''}
+            ${isHighlighted ? '<span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800/50">In evidenza sopra</span>' : ''}
           </div>
           <div class="space-y-2">
-            ${USERS.map(u => buildPersonRowHTML(u, day, true)).join('')}
+            ${USERS.map(u => buildPersonRowHTML(activeWeekSelections, u, day, true)).join('')}
           </div>
         `;
         weekContainer.appendChild(card);
@@ -564,7 +723,6 @@
     }
 
     function initDefaultReferenceDate() {
-      // Imposta sempre in automatico il Lunedì della settimana successiva
       const nextMon = getNextMonday(new Date());
       const iso = formatDateISO(nextMon);
       document.getElementById('reference-monday-input').value = iso;
@@ -631,7 +789,6 @@
       showToast(existingIdx !== -1 ? `Aggiornata ${weekLabel} per ${activeUser}!` : `Salvata ${weekLabel} per ${activeUser}!`);
     }
 
-    // Sposta in avanti di 7 giorni tutti i record salvati su una settimana (utile per correggere la settimana 07/12 -> 14/12)
     function shiftWeekForward(oldWeekKey) {
       if (!oldWeekKey || !oldWeekKey.includes('-')) return;
       const [y, m, d] = oldWeekKey.split('-').map(Number);
@@ -705,18 +862,18 @@
 
       const cbContainer = document.getElementById('billing-weeks-checkboxes');
       if (weeks.length === 0) {
-        cbContainer.innerHTML = `<p class="text-xs text-slate-500 italic">Nessuna settimana salvata nello storico.</p>`;
+        cbContainer.innerHTML = `<p class="text-xs text-slate-400 dark:text-slate-500 italic">Nessuna settimana salvata nello storico.</p>`;
       } else {
         cbContainer.innerHTML = weeks.map(w => {
           const checked = selectedBillingWeekKeys.has(w.key);
           return `
-            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950 border ${checked ? 'border-blue-500/50' : 'border-slate-800'}">
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border ${checked ? 'border-blue-500/60' : 'border-slate-200 dark:border-slate-800'}">
               <label class="flex items-center gap-2.5 cursor-pointer flex-1">
-                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBillingWeek('${w.key}')" class="rounded text-blue-600 bg-slate-900 border-slate-700 focus:ring-0">
-                <span class="text-xs font-semibold ${checked ? 'text-slate-100' : 'text-slate-400'}">${w.label}</span>
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBillingWeek('${w.key}')" class="rounded text-blue-600 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:ring-0">
+                <span class="text-xs font-semibold ${checked ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">${w.label}</span>
               </label>
               ${w.key.includes('-') ? `
-                <button onclick="shiftWeekForward('${w.key}')" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-blue-400 border border-slate-700 transition" title="Sposta alla settimana successiva (+7 giorni)">
+                <button onclick="shiftWeekForward('${w.key}')" class="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 transition" title="Sposta alla settimana successiva (+7 giorni)">
                   ↪️ +1 sett.
                 </button>
               ` : ''}
@@ -742,10 +899,10 @@
 
       const grid = document.getElementById('billing-totals-grid');
       grid.innerHTML = USERS.map(u => `
-        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 text-center space-y-1">
-          <span class="text-xs font-bold text-blue-400 block">${u}</span>
-          <span class="text-sm font-extrabold text-slate-100 block">${totals[u].euro.toFixed(2).replace('.', ',')} €</span>
-          <span class="text-[10px] text-slate-400 block">${totals[u].days} pasti</span>
+        <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-1">
+          <span class="text-xs font-bold text-blue-600 dark:text-blue-400 block">${u}</span>
+          <span class="text-sm font-extrabold text-slate-900 dark:text-slate-100 block">${totals[u].euro.toFixed(2).replace('.', ',')} €</span>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 block">${totals[u].days} pasti</span>
         </div>
       `).join('');
 
@@ -754,10 +911,9 @@
       document.getElementById('billing-total-meals').innerText = `${grandDays} pasti totali (${selectedBillingWeekKeys.size} sett. selezionate)`;
       document.getElementById('billing-grand-total').innerText = `${grandEuro.toFixed(2).replace('.', ',')} €`;
 
-      // Render Archivio Storico (senza data di salvataggio fuorviante)
       const archiveEl = document.getElementById('history-archive-list');
       if (historyRecords.length === 0) {
-        archiveEl.innerHTML = `<p class="text-xs text-slate-500 italic text-center py-4">Lo storico è ancora vuoto. Vai su "Compila" per salvare la settimana.</p>`;
+        archiveEl.innerHTML = `<p class="text-xs text-slate-400 dark:text-slate-500 italic text-center py-4">Lo storico è ancora vuoto. Vai su "Compila" per salvare la settimana.</p>`;
         return;
       }
 
@@ -772,22 +928,22 @@
           daysListHTML = DAYS.map(day => {
             const dInfo = r.details[day];
             if (!dInfo || !dInfo.present) {
-              return `<div class="text-[11px] text-slate-500 flex justify-between"><span>${day.slice(0, 3)}:</span><span>Assente</span></div>`;
+              return `<div class="text-[11px] text-slate-400 dark:text-slate-500 flex justify-between"><span>${day.slice(0, 3)}:</span><span>Assente</span></div>`;
             }
-            return `<div class="text-[11px] text-slate-300 flex justify-between gap-2"><span class="text-slate-400 font-semibold shrink-0">${day.slice(0, 3)}:</span><span class="text-right">${dInfo.primo || '-'} + ${dInfo.secondo || '-'}</span></div>`;
+            return `<div class="text-[11px] text-slate-700 dark:text-slate-300 flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400 font-semibold shrink-0">${day.slice(0, 3)}:</span><span class="text-right">${dInfo.primo || '-'} + ${dInfo.secondo || '-'}</span></div>`;
           }).join('');
         }
 
         return `
-          <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+          <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-2">
               <div>
-                <span class="text-xs font-bold text-blue-400">${r.user}</span>
-                <span class="text-xs text-slate-200 font-semibold ml-1.5">• ${label}</span>
+                <span class="text-xs font-bold text-blue-600 dark:text-blue-400">${r.user}</span>
+                <span class="text-xs text-slate-800 dark:text-slate-200 font-semibold ml-1.5">• ${label}</span>
               </div>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-emerald-400">${dCount} gg (${cost} €)</span>
-                <button onclick="deleteHistoryRecord('${recId}')" class="text-slate-500 hover:text-rose-400 text-xs p-1" title="Elimina">🗑️</button>
+                <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${dCount} gg (${cost} €)</span>
+                <button onclick="deleteHistoryRecord('${recId}')" class="text-slate-400 hover:text-rose-500 dark:text-slate-500 dark:hover:text-rose-400 text-xs p-1" title="Elimina">🗑️</button>
               </div>
             </div>
             <div class="space-y-1">
@@ -803,8 +959,12 @@
     // =========================================================================
     function switchInputTab(tab) {
       activeInputTab = tab;
-      document.getElementById('tab-text').className = tab === 'text' ? 'flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm' : 'flex-1 py-2 rounded-lg text-slate-400';
-      document.getElementById('tab-file').className = tab === 'file' ? 'flex-1 py-2 rounded-lg bg-slate-800 text-blue-400 font-bold shadow-sm' : 'flex-1 py-2 rounded-lg text-slate-400';
+      document.getElementById('tab-text').className = tab === 'text'
+        ? 'flex-1 py-2 rounded-lg bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-bold shadow-sm'
+        : 'flex-1 py-2 rounded-lg text-slate-500 dark:text-slate-400';
+      document.getElementById('tab-file').className = tab === 'file'
+        ? 'flex-1 py-2 rounded-lg bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-bold shadow-sm'
+        : 'flex-1 py-2 rounded-lg text-slate-500 dark:text-slate-400';
       document.getElementById('container-text').classList.toggle('hidden', tab !== 'text');
       document.getElementById('container-file').classList.toggle('hidden', tab !== 'file');
     }
@@ -896,25 +1056,25 @@
       DAYS.forEach(day => {
         const d = menuState[day];
         const card = document.createElement('div');
-        card.className = 'p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2';
+        card.className = 'p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2';
         card.innerHTML = `
-          <h4 class="text-xs font-bold text-blue-400 mb-2">${day}</h4>
+          <h4 class="text-xs font-bold text-blue-600 dark:text-blue-400 mb-2">${day}</h4>
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">1° Primo</label>
-              <input type="text" value="${(d.p1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 1">
+              <input type="text" value="${(d.p1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p1', this.value)" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 1">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">2° Primo</label>
-              <input type="text" value="${(d.p2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 2">
+              <input type="text" value="${(d.p2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 'p2', this.value)" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Primo 2">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">1° Secondo</label>
-              <input type="text" value="${(d.s1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's1', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 1">
+              <input type="text" value="${(d.s1 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's1', this.value)" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 1">
             </div>
             <div>
               <label class="text-[10px] text-slate-500 block mb-0.5">2° Secondo</label>
-              <input type="text" value="${(d.s2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's2', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 2">
+              <input type="text" value="${(d.s2 || '').replace(/"/g, '&quot;')}" onchange="updateMenuField('${day}', 's2', this.value)" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500" placeholder="Secondo 2">
             </div>
           </div>
         `;
@@ -929,7 +1089,7 @@
         if (u === user) {
           btn.className = 'py-2 rounded-lg bg-blue-600 text-white shadow-sm';
         } else {
-          btn.className = 'py-2 rounded-lg text-slate-400 hover:text-slate-200';
+          btn.className = 'py-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
         }
       });
 
@@ -964,7 +1124,7 @@
 
       if (!userSelections[activeUser] || !userSelections[activeUser].active) {
         container.innerHTML = `
-          <div class="p-3 bg-amber-950/40 border border-amber-800/50 text-amber-300 rounded-xl text-xs text-center">
+          <div class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 rounded-xl text-xs text-center">
             ${activeUser} è segnato come ASSENTE tutta la settimana.
           </div>`;
         return;
@@ -976,16 +1136,16 @@
         const isDayPresent = userChoice.present !== false;
 
         const card = document.createElement('div');
-        card.className = `p-3 bg-slate-950 rounded-xl border ${isDayPresent ? 'border-slate-800' : 'border-amber-900/50 opacity-75'} space-y-3`;
+        card.className = `p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border ${isDayPresent ? 'border-slate-200 dark:border-slate-800' : 'border-amber-300 dark:border-amber-900/50 opacity-75'} space-y-3`;
 
         const primiOptions = [m.p1, m.p2].filter(Boolean);
         const secondiOptions = [m.s1, m.s2].filter(Boolean);
 
         card.innerHTML = `
-          <div class="font-bold text-xs text-slate-200 border-b border-slate-800 pb-1.5 flex justify-between items-center">
+          <div class="font-bold text-xs text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-1.5 flex justify-between items-center">
             <span>📅 ${day.toUpperCase()}</span>
-            <label class="flex items-center gap-1.5 text-[11px] font-medium cursor-pointer text-slate-400">
-              <input type="checkbox" ${isDayPresent ? 'checked' : ''} onchange="toggleDayPresence('${day}')" class="rounded text-blue-600 bg-slate-900 border-slate-700 focus:ring-0">
+            <label class="flex items-center gap-1.5 text-[11px] font-medium cursor-pointer text-slate-500 dark:text-slate-400">
+              <input type="checkbox" ${isDayPresent ? 'checked' : ''} onchange="toggleDayPresence('${day}')" class="rounded text-blue-600 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:ring-0">
               <span>${isDayPresent ? 'Presente' : 'Assente'}</span>
             </label>
           </div>
@@ -993,30 +1153,30 @@
           ${isDayPresent ? `
             <!-- Primi -->
             <div>
-              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Primo:</span>
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-semibold block mb-1">Primo:</span>
               <div class="space-y-1">
                 ${primiOptions.length > 0 ? primiOptions.map(p => `
-                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
-                    <input type="radio" name="${activeUser}-${day}-primo" value="${p.replace(/"/g, '&quot;')}" ${userChoice.primo === p ? 'checked' : ''} onchange="selectUserOption('${day}', 'primo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
-                    <span class="text-slate-300">${p}</span>
+                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs cursor-pointer hover:border-slate-300 dark:hover:border-slate-700">
+                    <input type="radio" name="${activeUser}-${day}-primo" value="${p.replace(/"/g, '&quot;')}" ${userChoice.primo === p ? 'checked' : ''} onchange="selectUserOption('${day}', 'primo', this.value)" class="text-blue-600 focus:ring-0 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700">
+                    <span class="text-slate-800 dark:text-slate-300">${p}</span>
                   </label>
-                `).join('') : '<span class="text-xs text-slate-600 italic">Nessun primo inserito</span>'}
+                `).join('') : '<span class="text-xs text-slate-400 dark:text-slate-600 italic">Nessun primo inserito</span>'}
               </div>
             </div>
 
             <!-- Secondi -->
             <div>
-              <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold block mb-1">Secondo:</span>
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-semibold block mb-1">Secondo:</span>
               <div class="space-y-1">
                 ${secondiOptions.length > 0 ? secondiOptions.map(s => `
-                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-slate-900 border border-slate-800 text-xs cursor-pointer hover:border-slate-700">
-                    <input type="radio" name="${activeUser}-${day}-secondo" value="${s.replace(/"/g, '&quot;')}" ${userChoice.secondo === s ? 'checked' : ''} onchange="selectUserOption('${day}', 'secondo', this.value)" class="text-blue-600 focus:ring-0 bg-slate-950 border-slate-700">
-                    <span class="text-slate-300">${s}</span>
+                  <label class="flex items-center space-x-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs cursor-pointer hover:border-slate-300 dark:hover:border-slate-700">
+                    <input type="radio" name="${activeUser}-${day}-secondo" value="${s.replace(/"/g, '&quot;')}" ${userChoice.secondo === s ? 'checked' : ''} onchange="selectUserOption('${day}', 'secondo', this.value)" class="text-blue-600 focus:ring-0 bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700">
+                    <span class="text-slate-800 dark:text-slate-300">${s}</span>
                   </label>
-                `).join('') : '<span class="text-xs text-slate-600 italic">Nessun secondo inserito</span>'}
+                `).join('') : '<span class="text-xs text-slate-400 dark:text-slate-600 italic">Nessun secondo inserito</span>'}
               </div>
             </div>
-          ` : `<div class="text-[11px] text-amber-400/90 italic">Nessun pasto ordinato per ${day}.</div>`}
+          ` : `<div class="text-[11px] text-amber-700 dark:text-amber-400/90 italic">Nessun pasto ordinato per ${day}.</div>`}
         `;
         container.appendChild(card);
       });
