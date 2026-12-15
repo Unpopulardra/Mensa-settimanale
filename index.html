@@ -9,11 +9,11 @@
   <link rel="apple-touch-icon" href="icon.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 
   <script>
     tailwind.config = {
@@ -522,7 +522,6 @@
     function getDefaultDisplayWeekMonday() {
       const now = new Date();
       const jsDay = now.getDay(); // 0 = Dom, 1..5 = Lun..Ven, 6 = Sab
-      // Sabato o Domenica mostra già la settimana entrante; Lun-Ven mantiene la settimana corrente
       if (jsDay === 6 || jsDay === 0) {
         return formatDateISO(getNextMonday(now));
       }
@@ -542,7 +541,6 @@
     }
 
     function getSelectionsForWeek(weekKey) {
-      // Cerca nello storico i record salvati per questa settimana (weekKey)
       const weekHistory = historyRecords.filter(r => r.weekKey === weekKey && r.details);
 
       if (weekHistory.length > 0) {
@@ -558,20 +556,18 @@
                 : { primo: '', secondo: '', present: false };
             });
           } else {
-            // Se un collega non ha ancora salvato nello storico quella settimana, usa lo stato attivo se coincide
             resolved[u] = userSelections[u];
           }
         });
         return { data: resolved, fromHistory: true };
       }
 
-      // Fallback: se non c'è nulla nello storico per questa settimana, usa il menu attivo di Compila
       return { data: userSelections, fromHistory: false };
     }
 
     function getTodayInfo(isCurrentDefaultWeek) {
       const now = new Date();
-      const jsDay = now.getDay(); // 0 = Dom, 1 = Lun, ..., 5 = Ven, 6 = Sab
+      const jsDay = now.getDay();
       const dateStr = now.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
 
       if (!isCurrentDefaultWeek) {
@@ -641,7 +637,6 @@
       if (!displayWeekMondayISO) displayWeekMondayISO = defaultMonday;
       const isDefaultWeek = (displayWeekMondayISO === defaultMonday);
 
-      // Aggiorna barra settimana
       document.getElementById('display-week-title').innerText = formatWeekLabel(displayWeekMondayISO);
       document.getElementById('btn-reset-current-week').classList.toggle('hidden', isDefaultWeek);
 
